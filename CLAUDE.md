@@ -89,6 +89,6 @@
 
 ## Git 규칙
 
-- 저장소 루트는 이 폴더(`C:\Vibe-Coding\Study-03`)입니다. 바깥 `C:\Vibe-Coding` 저장소와는 별개이고, GitHub 비공개 저장소 `sangwanpark/korean-quiz-game`과 연결되어 있습니다. 이 폴더 작업에서 다른 `Study` 폴더는 고치지 않습니다.
+- 저장소 루트는 이 폴더(`C:\Vibe-Coding\Study-03`)입니다. 바깥 `C:\Vibe-Coding` 저장소와는 별개이고, GitHub 공개 저장소 `sangwanpark/korean-quiz-game`과 연결되어 있습니다. 이 폴더 작업에서 다른 `Study` 폴더는 고치지 않습니다.
 - `main`에 바로 커밋하지 않고 `study-03/...` 작업 브랜치에서 커밋합니다. 커밋 메시지는 영어로 씁니다.
 - push, 풀 리퀘스트 생성, `main` 병합은 사용자가 요청할 때만 합니다.
