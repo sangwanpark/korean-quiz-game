@@ -1,6 +1,8 @@
 // 문제 섞기와 채점 계산. 화면(DOM)은 다루지 않음.
 const CATEGORIES = ['한국사', '과학', '지리', '일반상식'];
 const QUESTIONS_PER_GAME = 10;
+// 한 판에 난이도별로 뽑는 문제 수. 판마다 어려운 정도가 같아야 순위가 공평함
+const DRAW_COUNTS = { '쉬움': 4, '보통': 4, '어려움': 2 };
 const POINTS_PER_CORRECT = 10;
 
 // Fisher–Yates 섞기. 원본은 그대로 두고 새 배열을 돌려줌
@@ -13,11 +15,11 @@ function shuffle(items) {
   return result;
 }
 
-// 새 판을 만듦. 문제 순서와 보기 순서를 모두 섞음
+// 새 판을 만듦. 난이도별로 정해진 수만큼 뽑은 뒤 문제 순서와 보기 순서를 모두 섞음
 function createGame(questions, category) {
-  const items = shuffle(questions.filter((q) => q.category === category))
-    .slice(0, QUESTIONS_PER_GAME)
-    .map((q) => ({ ...q, choices: shuffle(q.choices) }));
+  const drawn = Object.entries(DRAW_COUNTS).flatMap(([difficulty, count]) => (
+    shuffle(questions.filter((q) => q.category === category && q.difficulty === difficulty)).slice(0, count)));
+  const items = shuffle(drawn).map((q) => ({ ...q, choices: shuffle(q.choices) }));
   return { category, items, index: 0, answers: [], elapsedMs: 0 };
 }
 

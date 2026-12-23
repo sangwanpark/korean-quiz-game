@@ -33,16 +33,19 @@
   <script src="game.js"></script>
   <script src="ranking.js"></script>
   <script>
-    // CATEGORIES와 QUESTIONS_PER_GAME은 game.js의 값을 씀
-    const PER_CATEGORY = 10;
-    const SHUFFLE_ROUNDS = 100; // 카테고리마다 섞어 보는 횟수
-    const DIFFICULTY_COUNTS = { '쉬움': 4, '보통': 4, '어려움': 2 };
+    // CATEGORIES, QUESTIONS_PER_GAME, DRAW_COUNTS는 game.js의 값을 씀
+    const PER_CATEGORY = 100;
+    const SHUFFLE_ROUNDS = 300; // 카테고리마다 섞어 보는 횟수. 너무 적으면 '모든 문제가 나옴' 검사가 우연히 실패함
+    const DIFFICULTY_COUNTS = { '쉬움': 40, '보통': 40, '어려움': 20 };
     const TEXT_FIELDS = ['id', 'category', 'difficulty', 'question', 'answer', 'explanation', 'source'];
 
     const isBlank = (value) => typeof value !== 'string' || value.trim() === '';
     // 띄어쓰기만 다른 글자도 같은 것으로 봄
     const normalize = (value) => String(value).replace(/\s+/g, '');
     const choicesOf = (q) => (Array.isArray(q.choices) ? q.choices : []);
+
+    // { '쉬움': 4, '보통': 4 } → '쉬움 4 / 보통 4'
+    const describeCounts = (counts) => Object.entries(counts).map(([name, count]) => `${name} ${count}`).join(' / ');
 
     function findDuplicates(values) {
       const seen = new Set();
@@ -78,7 +81,7 @@
           if (count !== expected) difficultyProblems.push(`${category} ${difficulty}: ${expected}개여야 하는데 ${count}개`);
         });
       });
-      check('카테고리마다 난이도 쉬움 4 / 보통 4 / 어려움 2', difficultyProblems);
+      check(`카테고리마다 난이도 ${describeCounts(DIFFICULTY_COUNTS)}`, difficultyProblems);
 
       check('id 중복 없음', findDuplicates(questions.map((q) => q.id)));
       check('문제 중복 없음', findDuplicates(questions.map((q) => q.question)));
@@ -129,6 +132,18 @@
           || game.items.some((q) => q.category !== game.category))
         .map((game) => game.category));
 
+      check(`한 판마다 난이도 ${describeCounts(DRAW_COUNTS)}`, games
+        .filter((game) => Object.entries(DRAW_COUNTS)
+          .some(([difficulty, count]) => game.items.filter((q) => q.difficulty === difficulty).length !== count))
+        .map((game) => game.category));
+
+      // 문제마다 나왔던 보기 순서를 모음. 여기에 없는 문제는 한 번도 나오지 않은 것
+      const ordersById = new Map();
+      games.flatMap((game) => game.items).forEach((q) => {
+        ordersById.set(q.id, (ordersById.get(q.id) ?? new Set()).add(q.choices.join('|')));
+      });
+      check(`${SHUFFLE_ROUNDS}판 안에 문제은행의 모든 문제가 나옴`, QUESTIONS.filter((q) => !ordersById.has(q.id)).map((q) => q.id));
+
       const byId = new Map(QUESTIONS.map((q) => [q.id, q]));
       check('섞은 뒤에도 보기 4개가 그대로 있음', games.flatMap((game) => game.items)
         .filter((q) => [...q.choices].sort().join('|') !== [...byId.get(q.id).choices].sort().join('|'))
@@ -143,10 +158,10 @@
           })
           .map((choice) => `${q.id}: ${choice}`)))));
 
-      const orderCount = (toOrder) => new Set(games.slice(0, SHUFFLE_ROUNDS).map(toOrder)).size;
-      check('판마다 문제 순서가 바뀜', orderCount((game) => game.items.map((q) => q.id).join()) > 1 ? [] : ['항상 같은 순서']);
-      const firstId = games[0].items[0].id;
-      check('판마다 보기 순서가 바뀜', orderCount((game) => game.items.find((q) => q.id === firstId).choices.join('|')) > 1 ? [] : ['항상 같은 순서']);
+      const variety = (toKey) => new Set(games.slice(0, SHUFFLE_ROUNDS).map(toKey)).size;
+      check('판마다 나오는 문제가 바뀜', variety((game) => game.items.map((q) => q.id).sort().join()) > 1 ? [] : ['항상 같은 문제']);
+      check('난이도 순서가 섞여 나옴', variety((game) => game.items.map((q) => q.difficulty).join()) > 1 ? [] : ['항상 같은 순서']);
+      check('판마다 보기 순서가 바뀜', [...ordersById].filter(([, orders]) => orders.size === 1).map(([id]) => id));
 
       const twice = createGame(QUESTIONS, CATEGORIES[0]);
       submitAnswer(twice, currentQuestion(twice).answer, 1000);
