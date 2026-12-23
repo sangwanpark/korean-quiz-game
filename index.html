@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>상식 퀴즈</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <!-- 1. 카테고리 선택 -->
+    <section id="screen-home" class="screen">
+      <h1 id="home-title" tabindex="-1">상식 퀴즈</h1>
+      <p class="lead">카테고리를 고르면 바로 시작합니다. 10문제, 100점 만점이고 제한 시간은 없습니다.</p>
+      <p id="home-notice" class="notice" role="status" hidden></p>
+      <div id="category-list" class="category-list"></div>
+      <button type="button" id="reset-button" class="button-plain" hidden>기록 초기화</button>
+    </section>
+
+    <!-- 2. 문제 풀이 -->
+    <section id="screen-quiz" class="screen" hidden>
+      <div class="quiz-head">
+        <p class="quiz-status">
+          <span id="quiz-category"></span>
+          <strong id="quiz-progress"></strong>
+        </p>
+        <button type="button" id="quit-button" class="button-plain">그만하기</button>
+      </div>
+      <ol id="quiz-track" class="track" aria-hidden="true"></ol>
+      <h2 id="quiz-question" class="question" tabindex="-1"></h2>
+      <div id="choice-list" class="choice-list"></div>
+      <div id="feedback" class="feedback" aria-live="polite"></div>
+      <button type="button" id="next-button" class="button-main" hidden></button>
+    </section>
+
+    <!-- 3. 최종 점수 -->
+    <section id="screen-result" class="screen" hidden>
+      <h2 id="result-title" tabindex="-1"></h2>
+      <p id="result-score" class="score"></p>
+      <dl class="result-list">
+        <div><dt>맞힌 개수</dt><dd id="result-correct"></dd></div>
+        <div><dt>소요 시간</dt><dd id="result-time"></dd></div>
+      </dl>
+      <p id="result-notice" class="notice" role="status" hidden></p>
+      <form id="nickname-form" class="nickname-form" novalidate>
+        <label for="nickname-input">닉네임 (2~10자)</label>
+        <div class="nickname-row">
+          <input type="text" id="nickname-input" autocomplete="off" aria-describedby="nickname-error">
+          <button type="submit" id="save-button" class="button-main">기록 저장</button>
+        </div>
+        <p id="nickname-error" class="field-error" role="alert"></p>
+      </form>
+      <button type="button" id="skip-button" class="button-plain">저장하지 않고 순위 보기</button>
+    </section>
+
+    <!-- 4. 순위표 -->
+    <section id="screen-ranking" class="screen" hidden>
+      <h2 id="ranking-title" tabindex="-1"></h2>
+      <p id="ranking-mine" class="notice" hidden></p>
+      <p id="ranking-empty" class="lead" hidden>아직 기록이 없습니다.</p>
+      <table id="ranking-table" class="ranking" aria-labelledby="ranking-title">
+        <thead>
+          <tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col">점수</th><th scope="col">시간</th></tr>
+        </thead>
+        <tbody id="ranking-body"></tbody>
+      </table>
+      <div class="actions">
+        <button type="button" id="retry-button" class="button-main">다시 하기</button>
+        <button type="button" id="home-button" class="button-sub">다른 카테고리</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="quit-dialog" aria-labelledby="quit-title" aria-describedby="quit-text">
+    <form method="dialog">
+      <h2 id="quit-title">그만할까요?</h2>
+      <p id="quit-text">지금까지 푼 내용은 사라지고 카테고리 선택으로 돌아갑니다.</p>
+      <div class="actions">
+        <button value="stay" class="button-main" autofocus>계속 풀기</button>
+        <button value="quit" class="button-sub">그만하기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-text">
+    <form method="dialog">
+      <h2 id="reset-title">모든 순위를 지울까요?</h2>
+      <p id="reset-text">네 카테고리의 기록이 모두 사라지며 되돌릴 수 없습니다.</p>
+      <div class="actions">
+        <button value="cancel" class="button-main" autofocus>취소</button>
+        <button value="reset" class="button-sub">모두 지우기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 더블클릭(file://)으로도 열리도록 일반 script로 불러옴. 순서를 지켜야 함 -->
+  <script src="questions.js"></script>
+  <script src="game.js"></script>
+  <script src="ranking.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

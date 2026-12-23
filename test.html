@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>퀴즈 검사</title>
+  <style>
+    body { max-width: 760px; margin: 0 auto; padding: 20px 16px; font-family: "Malgun Gothic", sans-serif; line-height: 1.6; word-break: keep-all; color: #1f2933; background: #fff; }
+    h1 { font-size: 1.4rem; }
+    #summary { padding: 12px 16px; border-radius: 8px; font-weight: bold; }
+    #summary.pass, .pass .mark { color: #14603a; }
+    #summary.fail, .fail .mark { color: #a31919; }
+    #summary.pass { background: #e3f5ea; }
+    #summary.fail { background: #fde8e8; }
+    h2 { margin: 28px 0 0; font-size: 1.1rem; }
+    .results { padding: 0; list-style: none; }
+    .results > li { padding: 8px 0; border-bottom: 1px solid #d9dee3; }
+    .mark { font-weight: bold; }
+    .problems { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>퀴즈 검사</h1>
+  <p id="summary" role="status">검사를 실행하지 못했습니다. questions.js, game.js, ranking.js가 같은 폴더에 있는지 확인하세요.</p>
+  <h2>문제 데이터</h2>
+  <ul id="data-results" class="results"></ul>
+  <h2>섞기와 채점</h2>
+  <ul id="game-results" class="results"></ul>
+  <h2>순위 기록</h2>
+  <ul id="ranking-results" class="results"></ul>
+
+  <script src="questions.js"></script>
+  <script src="game.js"></script>
+  <script src="ranking.js"></script>
+  <script>
+    // CATEGORIES와 QUESTIONS_PER_GAME은 game.js의 값을 씀
+    const PER_CATEGORY = 10;
+    const SHUFFLE_ROUNDS = 100; // 카테고리마다 섞어 보는 횟수
+    const DIFFICULTY_COUNTS = { '쉬움': 4, '보통': 4, '어려움': 2 };
+    const TEXT_FIELDS = ['id', 'category', 'difficulty', 'question', 'answer', 'explanation', 'source'];
+
+    const isBlank = (value) => typeof value !== 'string' || value.trim() === '';
+    // 띄어쓰기만 다른 글자도 같은 것으로 봄
+    const normalize = (value) => String(value).replace(/\s+/g, '');
+    const choicesOf = (q) => (Array.isArray(q.choices) ? q.choices : []);
+
+    function findDuplicates(values) {
+      const seen = new Set();
+      const duplicates = new Set();
+      values.forEach((value) => {
+        const key = normalize(value);
+        if (seen.has(key)) duplicates.add(value);
+        seen.add(key);
+      });
+      return [...duplicates];
+    }
+
+    // 문제 배열을 검사해 [{ name, problems }]를 돌려줌. problems가 비어 있으면 통과
+    function checkQuestions(questions) {
+      const results = [];
+      const check = (name, problems) => results.push({ name, problems });
+      const eachProblem = (test) => questions.map(test).filter(Boolean);
+
+      const total = CATEGORIES.length * PER_CATEGORY;
+      check(`총 ${total}개`, questions.length === total ? [] : [`현재 ${questions.length}개`]);
+
+      const unknown = eachProblem((q) => !CATEGORIES.includes(q.category) && `${q.id}: 모르는 카테고리 "${q.category}"`);
+      const wrongCounts = CATEGORIES
+        .map((category) => [category, questions.filter((q) => q.category === category).length])
+        .filter(([, count]) => count !== PER_CATEGORY)
+        .map(([category, count]) => `${category}: 현재 ${count}개`);
+      check(`카테고리별 ${PER_CATEGORY}개`, [...wrongCounts, ...unknown]);
+
+      const difficultyProblems = [];
+      CATEGORIES.forEach((category) => {
+        Object.entries(DIFFICULTY_COUNTS).forEach(([difficulty, expected]) => {
+          const count = questions.filter((q) => q.category === category && q.difficulty === difficulty).length;
+          if (count !== expected) difficultyProblems.push(`${category} ${difficulty}: ${expected}개여야 하는데 ${count}개`);
+        });
+      });
+      check('카테고리마다 난이도 쉬움 4 / 보통 4 / 어려움 2', difficultyProblems);
+
+      check('id 중복 없음', findDuplicates(questions.map((q) => q.id)));
+      check('문제 중복 없음', findDuplicates(questions.map((q) => q.question)));
+      check('보기 4개', eachProblem((q) => choicesOf(q).length !== 4 && `${q.id}: ${choicesOf(q).length}개`));
+      check('보기 중복 없음', eachProblem((q) => {
+        const duplicates = findDuplicates(choicesOf(q));
+        return duplicates.length > 0 && `${q.id}: ${duplicates.join(', ')}`;
+      }));
+      check('정답이 보기 안에 있음', eachProblem((q) => !choicesOf(q).includes(q.answer) && `${q.id}: "${q.answer}"`));
+      check('빈 항목 없음', eachProblem((q) => {
+        const blanks = TEXT_FIELDS.filter((field) => isBlank(q[field]));
+        if (choicesOf(q).length === 0 || choicesOf(q).some(isBlank)) blanks.push('choices');
+        return blanks.length > 0 && `${q.id}: ${blanks.join(', ')}`;
+      }));
+
+      return results;
+    }
+
+    // 한 판을 끝까지 진행함. 앞에서부터 correctCount개만 맞히고 나머지는 일부러 틀림
+    function playGame(category, correctCount) {
+      const game = createGame(QUESTIONS, category);
+      do {
+        const { answer, choices } = currentQuestion(game);
+        const wrongChoice = choices.find((choice) => choice !== answer);
+        submitAnswer(game, game.index < correctCount ? answer : wrongChoice, 1000);
+      } while (goToNextQuestion(game));
+      return game;
+    }
+
+    // 섞기와 채점을 검사해 checkQuestions와 같은 모양으로 돌려줌
+    function checkGame() {
+      const results = [];
+      const check = (name, problems) => results.push({ name, problems: [...new Set(problems)] });
+      const original = JSON.stringify(QUESTIONS);
+
+      [[0, 0], [7, 70], [10, 100]].forEach(([correct, expected]) => {
+        check(`${correct}개 맞히면 ${expected}점 (네 카테고리 모두)`, CATEGORIES
+          .map((category) => [category, calculateScore(playGame(category, correct))])
+          .filter(([, score]) => score !== expected)
+          .map(([category, score]) => `${category}: ${score}점`));
+      });
+
+      const games = CATEGORIES.flatMap((category) => (
+        Array.from({ length: SHUFFLE_ROUNDS }, () => createGame(QUESTIONS, category))));
+
+      check(`한 판은 같은 카테고리의 서로 다른 ${QUESTIONS_PER_GAME}문제`, games
+        .filter((game) => new Set(game.items.map((q) => q.id)).size !== QUESTIONS_PER_GAME
+          || game.items.some((q) => q.category !== game.category))
+        .map((game) => game.category));
+
+      const byId = new Map(QUESTIONS.map((q) => [q.id, q]));
+      check('섞은 뒤에도 보기 4개가 그대로 있음', games.flatMap((game) => game.items)
+        .filter((q) => [...q.choices].sort().join('|') !== [...byId.get(q.id).choices].sort().join('|'))
+        .map((q) => q.id));
+
+      // 섞인 보기를 하나씩 모두 골라 보고, 원본의 정답을 골랐을 때만 맞는지 봄
+      check('섞은 뒤에도 정답 판정이 맞음', games.flatMap((game) => game.items.flatMap((q, index) => (
+        q.choices
+          .filter((choice) => {
+            const { correct } = submitAnswer({ ...game, index, answers: Array(index).fill({}) }, choice, 0);
+            return correct !== (choice === byId.get(q.id).answer);
+          })
+          .map((choice) => `${q.id}: ${choice}`)))));
+
+      const orderCount = (toOrder) => new Set(games.slice(0, SHUFFLE_ROUNDS).map(toOrder)).size;
+      check('판마다 문제 순서가 바뀜', orderCount((game) => game.items.map((q) => q.id).join()) > 1 ? [] : ['항상 같은 순서']);
+      const firstId = games[0].items[0].id;
+      check('판마다 보기 순서가 바뀜', orderCount((game) => game.items.find((q) => q.id === firstId).choices.join('|')) > 1 ? [] : ['항상 같은 순서']);
+
+      const twice = createGame(QUESTIONS, CATEGORIES[0]);
+      submitAnswer(twice, currentQuestion(twice).answer, 1000);
+      const second = submitAnswer(twice, currentQuestion(twice).answer, 1000);
+      check('같은 문제에 두 번 답해도 한 번만 채점', second === null && calculateScore(twice) === 10 && twice.elapsedMs === 1000
+        ? [] : [`${calculateScore(twice)}점, ${twice.elapsedMs}ms`]);
+
+      const unanswered = createGame(QUESTIONS, CATEGORIES[0]);
+      check('답하기 전에는 다음 문제로 넘어가지 않음', goToNextQuestion(unanswered) || unanswered.index !== 0 ? ['넘어감'] : []);
+
+      const { elapsedMs } = playGame(CATEGORIES[0], 5);
+      check('소요 시간은 문제마다 걸린 시간의 합', elapsedMs === 10000 ? [] : [`10000ms여야 하는데 ${elapsedMs}ms`]);
+
+      const durations = [[0, '0.0초'], [59940, '59.9초'], [59960, '1분 0.0초'], [83400, '1분 23.4초']];
+      check('소요 시간 표시', durations
+        .filter(([ms, text]) => formatDuration(ms) !== text)
+        .map(([ms, text]) => `${ms}ms: "${text}"여야 하는데 "${formatDuration(ms)}"`));
+
+      check('섞어도 원본 문제 데이터는 바뀌지 않음', JSON.stringify(QUESTIONS) === original ? [] : ['원본이 바뀜']);
+
+      return results;
+    }
+
+    // 메모리에만 있는 가짜 저장소. 실제 순위 기록을 건드리지 않고 검사하려고 씀
+    function createFakeStorage(savedText) {
+      const values = new Map(savedText === undefined ? [] : [[RANKING_KEY, savedText]]);
+      return {
+        getItem: (key) => (values.has(key) ? values.get(key) : null),
+        setItem: (key, value) => { values.set(key, String(value)); },
+        removeItem: (key) => { values.delete(key); },
+      };
+    }
+
+    const makeRecord = (id, score, seconds, day, category = '과학') => ({
+      id, nickname: '검사용', category, score, elapsedMs: seconds * 1000, date: `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`,
+    });
+
+    async function checkRanking() {
+      const results = [];
+      const check = (name, problems) => results.push({ name, problems });
+      const expectSame = (name, actual, expected) => check(name, JSON.stringify(actual) === JSON.stringify(expected)
+        ? [] : [`${JSON.stringify(expected)}여야 하는데 ${JSON.stringify(actual)}`]);
+      const useStorage = (storage) => { getStorage = () => storage; };
+      const useRecords = (records) => useStorage(createFakeStorage(JSON.stringify(records)));
+      const topIds = async (category, id) => (await getRanking(category, id)).top.map((record) => record.id);
+      const newRecord = { nickname: '새기록', category: '과학', score: 80, elapsedMs: 12340 };
+      const originalGetStorage = getStorage;
+
+      try {
+        useRecords([makeRecord('60점', 60, 10, 1), makeRecord('100점', 100, 90, 3), makeRecord('80점', 80, 20, 2)]);
+        expectSame('점수가 높은 순', await topIds('과학'), ['100점', '80점', '60점']);
+
+        useRecords([makeRecord('30초', 80, 30, 1), makeRecord('9초', 80, 9, 3), makeRecord('20초', 80, 20, 2)]);
+        expectSame('점수가 같으면 시간이 짧은 순', await topIds('과학'), ['9초', '20초', '30초']);
+
+        useRecords([makeRecord('3일', 80, 20, 3), makeRecord('1일', 80, 20, 1), makeRecord('2일', 80, 20, 2)]);
+        expectSame('점수와 시간이 같으면 먼저 세운 순', await topIds('과학'), ['1일', '2일', '3일']);
+
+        useRecords([makeRecord('과학', 80, 20, 1), makeRecord('지리', 90, 20, 1, '지리')]);
+        expectSame('카테고리별로 따로 순위', [await topIds('과학'), await topIds('지리'), await topIds('한국사')], [['과학'], ['지리'], []]);
+
+        useRecords(Array.from({ length: 12 }, (_, i) => makeRecord(`${i + 1}위`, 80, i + 1, 1)));
+        const twelfth = await getRanking('과학', '12위');
+        expectSame('상위 10개만 보이고 10위 밖의 내 순위도 알려 줌', [twelfth.top.length, twelfth.myRank], [10, 12]);
+
+        useStorage(createFakeStorage());
+        const first = await saveRecord(newRecord);
+        const second = await saveRecord(newRecord);
+        const saved = await getRanking('과학', second.id);
+        expectSame('같은 닉네임의 기록을 모두 저장', [saved.top.length, saved.myRank, first.id !== second.id], [2, 2, true]);
+        expectSame('기록에 닉네임, 카테고리, 점수, 시간, 날짜를 담음',
+          [first.nickname, first.category, first.score, first.elapsedMs, Number.isNaN(Date.parse(first.date))],
+          ['새기록', '과학', 80, 12300, false]);
+        expectSame('기록 초기화는 모든 순위를 지움', [await clearRecords(), await topIds('과학')], [true, []]);
+
+        const nicknames = [['  상식왕  ', '상식왕'], ['가', null], ['   ', null], ['가 ', null], ['가나다라마바사아자차', '가나다라마바사아자차'],
+          ['가나다라마바사아자차카', null], ['<b>굵게</b>', '<b>굵게</b>']];
+        expectSame('닉네임은 앞뒤 공백을 빼고 2~10자', nicknames.map(([value]) => cleanNickname(value)), nicknames.map(([, expected]) => expected));
+
+        const brokenProblems = [];
+        for (const text of ['깨진 값', '', 'null', '123', '{}', '[1, null, {}, "글자", []]']) {
+          useStorage(createFakeStorage(text));
+          if ((await topIds('과학')).length !== 0) brokenProblems.push(`"${text}": 빈 순위가 아님`);
+          const record = await saveRecord(newRecord);
+          if (!record || (await topIds('과학')).join() !== record.id) brokenProblems.push(`"${text}": 다시 저장되지 않음`);
+        }
+        check('저장된 값이 깨져도 빈 순위로 시작하고 다시 저장됨', brokenProblems);
+
+        useRecords([makeRecord('정상', 80, 20, 1), { ...makeRecord('점수', 80, 20, 1), score: '만점' }, { ...makeRecord('날짜', 80, 20, 1), date: '어제' },
+          { ...makeRecord('시간', 80, 20, 1), elapsedMs: -1 }, { ...makeRecord('닉네임', 80, 20, 1), nickname: 5 }]);
+        expectSame('일부만 깨졌으면 정상 기록은 살림', await topIds('과학'), ['정상']);
+
+        getStorage = () => { throw new Error('저장소 막힘'); };
+        expectSame('저장소가 막혀 있어도 멈추지 않음',
+          [await canSaveRecords(), await saveRecord(newRecord), await topIds('과학'), await clearRecords()], [false, null, [], false]);
+
+        useStorage({ ...createFakeStorage(), setItem: () => { throw new Error('용량 초과'); } });
+        expectSame('저장 공간이 가득 차도 멈추지 않음', [await canSaveRecords(), await saveRecord(newRecord)], [false, null]);
+      } finally {
+        getStorage = originalGetStorage;
+      }
+      return results;
+    }
+
+    function showList(listId, results) {
+      results.forEach(({ name, problems }) => {
+        const passed = problems.length === 0;
+        const item = document.createElement('li');
+        item.className = passed ? 'pass' : 'fail';
+        const mark = document.createElement('span');
+        mark.className = 'mark';
+        mark.textContent = passed ? '○ 통과 ' : '✕ 실패 ';
+        item.append(mark, name);
+        if (!passed) {
+          const list = document.createElement('ul');
+          list.className = 'problems';
+          problems.forEach((problem) => {
+            const line = document.createElement('li');
+            line.textContent = problem;
+            list.append(line);
+          });
+          item.append(list);
+        }
+        document.getElementById(listId).append(item);
+      });
+    }
+
+    function showSummary(results) {
+      const failed = results.filter((result) => result.problems.length > 0).length;
+      const summary = document.getElementById('summary');
+      summary.className = failed === 0 ? 'pass' : 'fail';
+      summary.textContent = failed === 0
+        ? `○ 모두 통과했습니다 (${results.length}개 검사)`
+        : `✕ ${results.length}개 검사 중 ${failed}개 실패`;
+    }
+
+    // 검사가 도중에 멈춰도 통과로 보이지 않도록 실패로 바꿔 돌려줌
+    async function runSafely(name, run) {
+      try {
+        return await run();
+      } catch (error) {
+        return [{ name, problems: [`검사 도중 오류: ${error.message}`] }];
+      }
+    }
+
+    // 파일이 없거나 문법이 틀리면 위의 안내 문구가 그대로 남음
+    async function runAll() {
+      const dataResults = await runSafely('문제 데이터', () => checkQuestions(QUESTIONS));
+      const gameResults = await runSafely('섞기와 채점', checkGame);
+      const rankingResults = await runSafely('순위 기록', checkRanking);
+      showList('data-results', dataResults);
+      showList('game-results', gameResults);
+      showList('ranking-results', rankingResults);
+      showSummary([...dataResults, ...gameResults, ...rankingResults]);
+    }
+    if (typeof QUESTIONS !== 'undefined' && typeof createGame !== 'undefined' && typeof saveRecord !== 'undefined') runAll();
+  </script>
+</body>
+</html>
