@@ -1,7 +1,7 @@
 // 순위 기록의 저장, 읽기, 정렬, 삭제. 화면 코드는 localStorage를 직접 쓰지 않고 아래 함수만 부름.
 // 온라인 순위로 바꿀 때 이 파일만 고치면 되도록, 화면에서 부르는 함수는 모두 async이고 오류를 던지지 않음.
 //
-// 기록 하나: { id, nickname, category, score, elapsedMs, date }
+// 기록 하나: { id, nickname, category, difficulty, score, elapsedMs, date }
 const RANKING_KEY = 'quiz-app.records';
 const RANKING_SIZE = 10;
 const NICKNAME_MIN = 2;
@@ -22,16 +22,24 @@ function isValidRecord(record) {
     && typeof record.id === 'string'
     && typeof record.nickname === 'string' && cleanNickname(record.nickname) === record.nickname
     && CATEGORIES.includes(record.category)
+    && Object.hasOwn(DIFFICULTIES, record.difficulty)
     && Number.isFinite(record.score) && record.score >= 0 && record.score <= 100
     && Number.isFinite(record.elapsedMs) && record.elapsedMs >= 0
     && typeof record.date === 'string' && !Number.isNaN(Date.parse(record.date));
+}
+
+// 난이도를 고르는 기능이 생기기 전의 기록에는 난이도가 없으므로 기본 난이도로 봄
+function fillDifficulty(record) {
+  return record !== null && typeof record === 'object' && record.difficulty === undefined
+    ? { ...record, difficulty: DEFAULT_DIFFICULTY }
+    : record;
 }
 
 // 저장이 막혀 있거나 값이 깨졌으면 쓸 수 있는 기록만 돌려줌
 function readRecords() {
   try {
     const records = JSON.parse(getStorage().getItem(RANKING_KEY));
-    return Array.isArray(records) ? records.filter(isValidRecord) : [];
+    return Array.isArray(records) ? records.map(fillDifficulty).filter(isValidRecord) : [];
   } catch {
     return [];
   }
@@ -59,11 +67,12 @@ async function canSaveRecords() {
 }
 
 // 저장한 기록을 돌려줌. 저장하지 못했으면 null
-async function saveRecord({ nickname, category, score, elapsedMs }) {
+async function saveRecord({ nickname, category, difficulty, score, elapsedMs }) {
   const record = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     nickname: cleanNickname(nickname),
     category,
+    difficulty,
     score,
     elapsedMs: Math.round(elapsedMs / 100) * 100, // 화면에 보이는 0.1초 단위로 순위를 가림
     date: new Date().toISOString(),
@@ -78,15 +87,15 @@ async function saveRecord({ nickname, category, score, elapsedMs }) {
 }
 
 // 상위 10개(top)와 recordId의 순위(myRank, 없으면 null)
-async function getRanking(category, recordId = null) {
+async function getRanking(category, difficulty, recordId = null) {
   const records = readRecords()
-    .filter((record) => record.category === category)
+    .filter((record) => record.category === category && record.difficulty === difficulty)
     .sort(compareRecords);
   const index = records.findIndex((record) => record.id === recordId);
   return { top: records.slice(0, RANKING_SIZE), myRank: index === -1 ? null : index + 1 };
 }
 
-// 모든 카테고리의 기록을 지움. 지우지 못했으면 false
+// 모든 카테고리와 난이도의 기록을 지움. 지우지 못했으면 false
 async function clearRecords() {
   try {
     getStorage().removeItem(RANKING_KEY);
