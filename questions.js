@@ -2405,6 +2405,16 @@ const QUESTIONS = [
     explanation: '온난 전선은 기울기가 완만해 층운형 구름이 넓게 생기고 약한 비가 오래 내립니다.',
     source: '한국어 위키백과 「온난 전선」',
   },
+  {
+    id: 'science-161',
+    category: '과학',
+    difficulty: '상',
+    question: '약산과 그 짝염기가 함께 들어 있어, 산이나 염기를 조금 넣어도 pH가 거의 변하지 않는 용액은 무엇일까요?',
+    choices: ['표준 용액', '포화 용액', '완충 용액', '콜로이드 용액'],
+    answer: '완충 용액',
+    explanation: '아세트산과 아세트산 나트륨을 함께 녹인 수용액이 그 예이며, 혈액도 완충 작용으로 pH를 약 7.4로 유지합니다.',
+    source: '한국어 위키백과 「완충 용액」, OpenStax 『Chemistry 2e』 14.6절',
+  },
   // ── 지리 ──
   {
     id: 'geography-05',
