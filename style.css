@@ -147,7 +147,7 @@ button {
 /* 문제가 많은 모드는 10칸씩 여러 줄이 되므로 낮게 그림 */
 .track.long li { height: 16px; font-size: 0.7rem; line-height: 16px; }
 
-/* 스피드 퀴즈의 남은 시간 */
+/* 남은 시간 */
 .timer { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--accent); }
 .timer-track { flex: 1; height: 10px; border-radius: 5px; background: var(--page); overflow: hidden; }
 #timer-bar { height: 100%; background: currentColor; }

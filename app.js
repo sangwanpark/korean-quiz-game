@@ -10,7 +10,7 @@ const CANNOT_SAVE_TEXT = '이 브라우저에서는 저장할 수 없어 순위 
 let selectedDifficulty = DEFAULT_DIFFICULTY; // 첫 화면에서 고른 난이도
 let game = null; // 진행 중인 판. 저장하지 않으므로 새로고침하면 사라짐
 let questionShownAt = 0;
-let timerId = null; // 스피드 퀴즈의 남은 시간을 그리는 반복 작업
+let timerId = null; // 남은 시간을 그리는 반복 작업
 let viewChangedAt = -Infinity;
 
 function markViewChanged() {
@@ -65,14 +65,19 @@ function renderDifficulties() {
   });
 }
 
+// '20문제 · 문제당 15초'
+function describeMode(mode) {
+  const { timeLimitMs } = MODES[mode];
+  const limit = timeLimitMs === null ? '' : ` · 문제당 ${timeLimitMs / 1000}초`;
+  return `${countQuestions(mode)}문제${limit}`;
+}
+
 function createCourseButton(course) {
   const button = createElement('button', 'category');
   button.type = 'button';
   button.append(createElement('span', 'category-name', courseName(course)));
   if (course.mode !== 'category') {
-    const { timeLimitMs } = MODES[course.mode];
-    const limit = timeLimitMs === null ? '' : ` · 문제당 ${timeLimitMs / 1000}초`;
-    button.append(createElement('span', 'category-info', `${countQuestions(course.mode)}문제${limit}`));
+    button.append(createElement('span', 'category-info', describeMode(course.mode)));
   }
   button.append(createElement('span', 'category-best'));
   button.addEventListener('click', () => startGame({ ...course, difficulty: selectedDifficulty }));
@@ -82,7 +87,7 @@ function createCourseButton(course) {
 function renderCourses() {
   $('mode-list').append(...WHOLE_COURSES.map(createCourseButton));
   $('category-list').append(...CATEGORY_COURSES.map(createCourseButton));
-  $('category-count').textContent = countQuestions('category');
+  $('category-mode-info').textContent = describeMode('category');
 }
 
 function renderScoreGuide() {
