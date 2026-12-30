@@ -12,9 +12,9 @@ const DEFAULT_DIFFICULTY = '중';
 // 게임 모드. perCategory는 카테고리마다 뽑는 문제 수, mixed면 카테고리를 섞어서 냄.
 // timeLimitMs는 문제당 제한 시간이고, null이면 제한이 없음
 const MODES = {
-  all: { name: '전 과목 도전', perCategory: 10, mixed: false, timeLimitMs: 15000 },
-  category: { name: '카테고리별', perCategory: 10, mixed: false, timeLimitMs: 15000 },
-  speed: { name: '스피드 퀴즈', perCategory: 5, mixed: true, timeLimitMs: 15000 },
+  all: { name: '전 과목 도전', perCategory: 10, mixed: false, timeLimitMs: 20000 },
+  category: { name: '카테고리별', perCategory: 10, mixed: false, timeLimitMs: 20000 },
+  speed: { name: '스피드 퀴즈', perCategory: 5, mixed: true, timeLimitMs: 20000 },
 };
 
 // 점수. 보너스는 모두 정답일 때만 줌
