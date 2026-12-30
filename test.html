@@ -182,9 +182,9 @@
         const { correct, timedOut, choice } = submitAnswer(game, currentQuestion(game).answer, spentMs);
         return [correct, timedOut, choice === null, game.elapsedMs];
       };
-      expectSame('스피드 퀴즈는 10초가 지나면 오답이고 시간은 10초까지만 더함',
-        [answerAt('speed', 9999), answerAt('speed', 10000), answerAt('speed', 12000)],
-        [[true, false, false, 9999], [false, true, true, 10000], [false, true, true, 10000]]);
+      expectSame('스피드 퀴즈는 15초가 지나면 오답이고 시간은 15초까지만 더함',
+        [answerAt('speed', 14999), answerAt('speed', 15000), answerAt('speed', 17000)],
+        [[true, false, false, 14999], [false, true, true, 15000], [false, true, true, 15000]]);
       expectSame('다른 모드에는 제한 시간이 없음', answerAt('all', 60000), [true, false, false, 60000]);
 
       return results;

@@ -13,7 +13,7 @@ const DEFAULT_DIFFICULTY = '중';
 const MODES = {
   all: { name: '전 과목 도전', perCategory: 10, mixed: false, timeLimitMs: null },
   category: { name: '카테고리별', perCategory: 10, mixed: false, timeLimitMs: null },
-  speed: { name: '스피드 퀴즈', perCategory: 5, mixed: true, timeLimitMs: 10000 },
+  speed: { name: '스피드 퀴즈', perCategory: 5, mixed: true, timeLimitMs: 15000 },
 };
 
 // 점수. 보너스는 모두 정답일 때만 줌
