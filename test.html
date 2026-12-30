@@ -26,6 +26,8 @@
   <ul id="data-results" class="results"></ul>
   <h2>섞기와 채점</h2>
   <ul id="game-results" class="results"></ul>
+  <h2>점수, 힌트, 게임 모드</h2>
+  <ul id="rule-results" class="results"></ul>
   <h2>순위 기록</h2>
   <ul id="ranking-results" class="results"></ul>
 
@@ -33,7 +35,7 @@
   <script src="game.js"></script>
   <script src="ranking.js"></script>
   <script>
-    // CATEGORIES, DIFFICULTIES, QUESTIONS_PER_GAME은 game.js의 값을 씀
+    // CATEGORIES, DIFFICULTIES, MODES는 game.js의 값을 씀
     const PER_CATEGORY = 120;
     const SHUFFLE_ROUNDS = 100; // 카테고리와 난이도마다 섞어 보는 횟수. 너무 적으면 '모든 문제가 나옴' 검사가 우연히 실패함
     const DIFFICULTY_COUNTS = { '상': 40, '중': 40, '하': 40 };
@@ -100,12 +102,15 @@
       return results;
     }
 
-    // 카테고리와 난이도의 모든 짝. [['한국사', '상'], ['한국사', '중'], ...]
-    const COURSES = CATEGORIES.flatMap((category) => Object.keys(DIFFICULTIES).map((difficulty) => [category, difficulty]));
+    // 카테고리별 모드의 모든 게임. [{ mode: 'category', category: '한국사', difficulty: '상' }, ...]
+    const COURSES = CATEGORIES.flatMap((category) => (
+      Object.keys(DIFFICULTIES).map((difficulty) => ({ mode: 'category', category, difficulty }))));
+    const wholeCourse = (mode, difficulty) => ({ mode, category: ALL_CATEGORIES, difficulty });
+    const GAME_SIZE = 10; // 카테고리별 모드의 문제 수
 
     // 한 판을 끝까지 진행함. 앞에서부터 correctCount개만 맞히고 나머지는 일부러 틀림
-    function playGame(category, difficulty, correctCount) {
-      const game = createGame(QUESTIONS, category, difficulty);
+    function playGame(course, correctCount) {
+      const game = createGame(QUESTIONS, course);
       do {
         const { answer, choices } = currentQuestion(game);
         const wrongChoice = choices.find((choice) => choice !== answer);
@@ -114,24 +119,97 @@
       return game;
     }
 
+    // 문제마다 { spentMs, hint, wrong }대로 풀고 답마다 얻은 점수를 돌려줌
+    function playPoints(course, plays) {
+      const game = createGame(QUESTIONS, course);
+      return plays.map(({ spentMs = 1000, hint = false, wrong = false }) => {
+        if (hint) useHint(game);
+        const { answer, choices } = currentQuestion(game);
+        const wrongChoice = choices.find((choice) => choice !== answer && !game.removedChoices.includes(choice));
+        const { points } = submitAnswer(game, wrong ? wrongChoice : answer, spentMs);
+        goToNextQuestion(game);
+        return sumPoints(points);
+      });
+    }
+
+    // 점수, 힌트, 게임 모드의 규칙을 검사함
+    function checkRules() {
+      const results = [];
+      const expectSame = (name, actual, expected) => results.push({
+        name,
+        problems: JSON.stringify(actual) === JSON.stringify(expected)
+          ? [] : [`${JSON.stringify(expected)}여야 하는데 ${JSON.stringify(actual)}`],
+      });
+      const high = COURSES.find((course) => course.difficulty === '상');
+      const low = COURSES.find((course) => course.difficulty === '하');
+      const repeat = (count, play = {}) => Array.from({ length: count }, () => play);
+      const plain = { spentMs: 10000, hint: true }; // 보너스 없이 맞힘
+
+      expectSame('난이도 배수는 상 2배, 중 1.5배, 하 1배',
+        ['상', '중', '하'].map((difficulty) => playPoints({ ...high, difficulty }, [plain])[0]), [20, 15, 10]);
+      expectSame('10초 미만에 맞히면 +3점, 10초부터는 없음',
+        [9999, 10000].map((spentMs) => playPoints(low, [{ spentMs, hint: true }])[0]), [13, 10]);
+      expectSame('힌트 없이 맞히면 +2점', playPoints(low, [{ spentMs: 10000 }]), [12]);
+      expectSame('틀리면 보너스도 없음', playPoints(high, [{ wrong: true }]), [0]);
+      expectSame('3연속 +2점, 5연속 +5점, 10연속 +10점', playPoints(low, repeat(10, plain)), [10, 10, 12, 10, 15, 10, 10, 10, 10, 20]);
+      expectSame('틀리면 콤보를 처음부터 다시 셈',
+        playPoints(low, [plain, plain, { wrong: true }, plain, plain, plain]), [10, 10, 0, 10, 10, 12]);
+      expectSame('10연속을 넘으면 13, 15, 20연속에서 다시 보너스',
+        playPoints(wholeCourse('all', '하'), repeat(20, plain)).slice(10), [10, 10, 12, 10, 15, 10, 10, 10, 10, 20]);
+      expectSame('가장 높은 점수', ['category', 'speed', 'all'].map((mode) => maxScore(mode, '상')), [267, 534, 1068]);
+
+      const hintGame = createGame(QUESTIONS, high);
+      const removed = useHint(hintGame);
+      expectSame('힌트는 서로 다른 오답 2개만 지움',
+        [new Set(removed).size, removed.includes(currentQuestion(hintGame).answer)], [2, false]);
+      expectSame('힌트는 문제마다 한 번이고 지운 보기는 고를 수 없음',
+        [useHint(hintGame), submitAnswer(hintGame, removed[0], 0), hintGame.answers.length], [null, null, 0]);
+      submitAnswer(hintGame, currentQuestion(hintGame).answer, 0);
+      const afterAnswer = useHint(hintGame);
+      goToNextQuestion(hintGame);
+      expectSame('답한 뒤에는 힌트를 쓸 수 없고 다음 문제에서는 다시 쓸 수 있음', [afterAnswer, useHint(hintGame).length], [null, 2]);
+
+      const shape = (mode) => Object.keys(DIFFICULTIES).map((difficulty) => {
+        const { items } = createGame(QUESTIONS, wholeCourse(mode, difficulty));
+        return [new Set(items.map((q) => q.id)).size, items.every((q) => q.difficulty === difficulty),
+          ...CATEGORIES.map((category) => items.filter((q) => q.category === category).length)];
+      });
+      expectSame('전 과목 도전은 과목마다 10문제씩 서로 다른 40문제', shape('all'), Array(3).fill([40, true, 10, 10, 10, 10]));
+      expectSame('스피드 퀴즈는 과목마다 5문제씩 서로 다른 20문제', shape('speed'), Array(3).fill([20, true, 5, 5, 5, 5]));
+
+      const answerAt = (mode, spentMs) => {
+        const game = createGame(QUESTIONS, wholeCourse(mode, '하'));
+        const { correct, timedOut, choice } = submitAnswer(game, currentQuestion(game).answer, spentMs);
+        return [correct, timedOut, choice === null, game.elapsedMs];
+      };
+      expectSame('스피드 퀴즈는 10초가 지나면 오답이고 시간은 10초까지만 더함',
+        [answerAt('speed', 9999), answerAt('speed', 10000), answerAt('speed', 12000)],
+        [[true, false, false, 9999], [false, true, true, 10000], [false, true, true, 10000]]);
+      expectSame('다른 모드에는 제한 시간이 없음', answerAt('all', 60000), [true, false, false, 60000]);
+
+      return results;
+    }
+
     // 섞기와 채점을 검사해 checkQuestions와 같은 모양으로 돌려줌
     function checkGame() {
       const results = [];
       const check = (name, problems) => results.push({ name, problems: [...new Set(problems)] });
       const original = JSON.stringify(QUESTIONS);
 
-      [[0, 0], [7, 70], [10, 100]].forEach(([correct, expected]) => {
-        check(`${correct}개 맞히면 ${expected}점 (모든 카테고리와 난이도)`, COURSES
-          .map(([category, difficulty]) => [`${category} ${difficulty}`, calculateScore(playGame(category, difficulty, correct))])
-          .filter(([, score]) => score !== expected)
-          .map(([course, score]) => `${course}: ${score}점`));
+      // 힌트 없이 1초 만에 맞힌 점수. 7개면 콤보 +7점, 10개면 +17점이 들어감
+      const EXPECTED_SCORES = { 0: { '상': 0, '중': 0, '하': 0 }, 7: { '상': 182, '중': 147, '하': 112 }, 10: { '상': 267, '중': 217, '하': 167 } };
+      Object.entries(EXPECTED_SCORES).forEach(([correct, expected]) => {
+        check(`${correct}개 맞히면 ${describeCounts(expected)}점 (모든 카테고리)`, COURSES
+          .map((course) => [course, calculateScore(playGame(course, Number(correct)))])
+          .filter(([course, score]) => score !== expected[course.difficulty])
+          .map(([course, score]) => `${course.category} ${course.difficulty}: ${score}점`));
       });
 
-      const games = COURSES.flatMap(([category, difficulty]) => (
-        Array.from({ length: SHUFFLE_ROUNDS }, () => createGame(QUESTIONS, category, difficulty))));
+      const games = COURSES.flatMap((course) => (
+        Array.from({ length: SHUFFLE_ROUNDS }, () => createGame(QUESTIONS, course))));
 
-      check(`한 판은 같은 카테고리의 서로 다른 ${QUESTIONS_PER_GAME}문제`, games
-        .filter((game) => new Set(game.items.map((q) => q.id)).size !== QUESTIONS_PER_GAME
+      check(`한 판은 같은 카테고리의 서로 다른 ${GAME_SIZE}문제`, games
+        .filter((game) => new Set(game.items.map((q) => q.id)).size !== GAME_SIZE
           || game.items.some((q) => q.category !== game.category))
         .map((game) => game.category));
 
@@ -164,16 +242,16 @@
       check('판마다 나오는 문제가 바뀜', variety((game) => game.items.map((q) => q.id).sort().join()) > 1 ? [] : ['항상 같은 문제']);
       check('판마다 보기 순서가 바뀜', [...ordersById].filter(([, orders]) => orders.size === 1).map(([id]) => id));
 
-      const twice = createGame(QUESTIONS, ...COURSES[0]);
+      const twice = createGame(QUESTIONS, { ...COURSES[0], difficulty: '하' });
       submitAnswer(twice, currentQuestion(twice).answer, 1000);
       const second = submitAnswer(twice, currentQuestion(twice).answer, 1000);
-      check('같은 문제에 두 번 답해도 한 번만 채점', second === null && calculateScore(twice) === 10 && twice.elapsedMs === 1000
+      check('같은 문제에 두 번 답해도 한 번만 채점', second === null && calculateScore(twice) === 15 && twice.elapsedMs === 1000
         ? [] : [`${calculateScore(twice)}점, ${twice.elapsedMs}ms`]);
 
-      const unanswered = createGame(QUESTIONS, ...COURSES[0]);
+      const unanswered = createGame(QUESTIONS, COURSES[0]);
       check('답하기 전에는 다음 문제로 넘어가지 않음', goToNextQuestion(unanswered) || unanswered.index !== 0 ? ['넘어감'] : []);
 
-      const { elapsedMs } = playGame(...COURSES[0], 5);
+      const { elapsedMs } = playGame(COURSES[0], 5);
       check('소요 시간은 문제마다 걸린 시간의 합', elapsedMs === 10000 ? [] : [`10000ms여야 하는데 ${elapsedMs}ms`]);
 
       const durations = [[0, '0.0초'], [59940, '59.9초'], [59960, '1분 0.0초'], [83400, '1분 23.4초']];
@@ -196,8 +274,8 @@
       };
     }
 
-    const makeRecord = (id, score, seconds, day, category = '과학', difficulty = '중') => ({
-      id, nickname: '검사용', category, difficulty, score, elapsedMs: seconds * 1000, date: `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`,
+    const makeRecord = (id, score, seconds, day, category = '과학', difficulty = '중', mode = 'category') => ({
+      id, nickname: '검사용', mode, category, difficulty, score, elapsedMs: seconds * 1000, date: `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`,
     });
 
     async function checkRanking() {
@@ -207,8 +285,8 @@
         ? [] : [`${JSON.stringify(expected)}여야 하는데 ${JSON.stringify(actual)}`]);
       const useStorage = (storage) => { getStorage = () => storage; };
       const useRecords = (records) => useStorage(createFakeStorage(JSON.stringify(records)));
-      const topIds = async (category, difficulty = '중') => (await getRanking(category, difficulty)).top.map((record) => record.id);
-      const newRecord = { nickname: '새기록', category: '과학', difficulty: '상', score: 80, elapsedMs: 12340 };
+      const topIds = async (category, difficulty = '중', mode = 'category') => (await getRanking({ mode, category, difficulty })).top.map((record) => record.id);
+      const newRecord = { nickname: '새기록', mode: 'category', category: '과학', difficulty: '상', score: 80, elapsedMs: 12340 };
       const originalGetStorage = getStorage;
 
       try {
@@ -227,23 +305,32 @@
         useRecords([makeRecord('상', 80, 20, 1, '과학', '상'), makeRecord('하', 90, 20, 1, '과학', '하')]);
         expectSame('난이도별로 따로 순위', [await topIds('과학', '상'), await topIds('과학', '중'), await topIds('과학', '하')], [['상'], [], ['하']]);
 
+        useRecords([makeRecord('과학', 80, 20, 1), makeRecord('전 과목', 800, 20, 1, ALL_CATEGORIES, '중', 'all'),
+          makeRecord('스피드', 90, 20, 1, ALL_CATEGORIES, '중', 'speed')]);
+        expectSame('게임 모드별로 따로 순위',
+          [await topIds('과학'), await topIds(ALL_CATEGORIES, '중', 'all'), await topIds(ALL_CATEGORIES, '중', 'speed')],
+          [['과학'], ['전 과목'], ['스피드']]);
+
+        useRecords([{ ...makeRecord('예전', 100, 20, 1), mode: undefined }, makeRecord('새 만점', 217, 20, 2), makeRecord('만점 초과', 218, 20, 3)]);
+        expectSame('모드가 없는 예전 기록은 카테고리별로 보고, 만점을 넘는 기록은 뺌', await topIds('과학'), ['새 만점', '예전']);
+
         // JSON으로 저장할 때 undefined인 항목은 빠지므로 난이도가 없던 예전 기록과 같아짐
         useRecords([{ ...makeRecord('예전', 80, 20, 1), difficulty: undefined }, makeRecord('모르는 난이도', 90, 20, 1, '과학', '최상')]);
         await saveRecord(newRecord);
         expectSame('난이도가 없는 예전 기록은 중으로 보고, 새 기록을 저장해도 남음', await topIds('과학'), ['예전']);
 
         useRecords(Array.from({ length: 12 }, (_, i) => makeRecord(`${i + 1}위`, 80, i + 1, 1)));
-        const twelfth = await getRanking('과학', '중', '12위');
+        const twelfth = await getRanking({ mode: 'category', category: '과학', difficulty: '중' }, '12위');
         expectSame('상위 10개만 보이고 10위 밖의 내 순위도 알려 줌', [twelfth.top.length, twelfth.myRank], [10, 12]);
 
         useStorage(createFakeStorage());
         const first = await saveRecord(newRecord);
         const second = await saveRecord(newRecord);
-        const saved = await getRanking('과학', '상', second.id);
+        const saved = await getRanking(newRecord, second.id);
         expectSame('같은 닉네임의 기록을 모두 저장', [saved.top.length, saved.myRank, first.id !== second.id], [2, 2, true]);
-        expectSame('기록에 닉네임, 카테고리, 난이도, 점수, 시간, 날짜를 담음',
-          [first.nickname, first.category, first.difficulty, first.score, first.elapsedMs, Number.isNaN(Date.parse(first.date))],
-          ['새기록', '과학', '상', 80, 12300, false]);
+        expectSame('기록에 닉네임, 모드, 카테고리, 난이도, 점수, 시간, 날짜를 담음',
+          [first.nickname, first.mode, first.category, first.difficulty, first.score, first.elapsedMs, Number.isNaN(Date.parse(first.date))],
+          ['새기록', 'category', '과학', '상', 80, 12300, false]);
         expectSame('기록 초기화는 모든 순위를 지움', [await clearRecords(), await topIds('과학', '상')], [true, []]);
 
         const nicknames = [['  상식왕  ', '상식왕'], ['가', null], ['   ', null], ['가 ', null], ['가나다라마바사아자차', '가나다라마바사아자차'],
@@ -320,11 +407,13 @@
     async function runAll() {
       const dataResults = await runSafely('문제 데이터', () => checkQuestions(QUESTIONS));
       const gameResults = await runSafely('섞기와 채점', checkGame);
+      const ruleResults = await runSafely('점수, 힌트, 게임 모드', checkRules);
       const rankingResults = await runSafely('순위 기록', checkRanking);
       showList('data-results', dataResults);
       showList('game-results', gameResults);
+      showList('rule-results', ruleResults);
       showList('ranking-results', rankingResults);
-      showSummary([...dataResults, ...gameResults, ...rankingResults]);
+      showSummary([...dataResults, ...gameResults, ...ruleResults, ...rankingResults]);
     }
     if (typeof QUESTIONS !== 'undefined' && typeof createGame !== 'undefined' && typeof saveRecord !== 'undefined') runAll();
   </script>

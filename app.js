@@ -10,6 +10,7 @@ const CANNOT_SAVE_TEXT = '이 브라우저에서는 저장할 수 없어 순위 
 let selectedDifficulty = DEFAULT_DIFFICULTY; // 첫 화면에서 고른 난이도
 let game = null; // 진행 중인 판. 저장하지 않으므로 새로고침하면 사라짐
 let questionShownAt = 0;
+let timerId = null; // 스피드 퀴즈의 남은 시간을 그리는 반복 작업
 let viewChangedAt = -Infinity;
 
 function markViewChanged() {
@@ -35,12 +36,18 @@ function createElement(tag, className, text) {
   return element;
 }
 
-// '과학 · 상'처럼 지금 판의 카테고리와 난이도
-const gameLabel = () => `${game.category} · ${game.difficulty}`;
+// 첫 화면에서 고를 수 있는 게임. 난이도는 고를 때 붙임
+const WHOLE_COURSES = ['all', 'speed'].map((mode) => ({ mode, category: ALL_CATEGORIES }));
+const CATEGORY_COURSES = CATEGORIES.map((category) => ({ mode: 'category', category }));
+const COURSES = [...WHOLE_COURSES, ...CATEGORY_COURSES];
 
-// ── 난이도와 카테고리 선택 ──
+const courseName = ({ mode, category }) => (mode === 'category' ? category : MODES[mode].name);
+// '과학 · 상', '스피드 퀴즈 · 상'처럼 지금 판의 이름과 난이도
+const gameLabel = () => `${courseName(game)} · ${game.difficulty}`;
+
+// ── 난이도와 게임 선택 ──
 function renderDifficulties() {
-  Object.entries(DIFFICULTIES).forEach(([difficulty, level]) => {
+  Object.entries(DIFFICULTIES).forEach(([difficulty, { level, multiplier }]) => {
     const input = createElement('input');
     input.type = 'radio';
     input.name = 'difficulty';
@@ -51,34 +58,59 @@ function renderDifficulties() {
       refreshHome();
     });
     const label = createElement('label', 'difficulty');
-    label.append(input, createElement('span', 'difficulty-name', difficulty), createElement('span', 'difficulty-level', level));
+    label.append(input, createElement('span', 'difficulty-name', difficulty),
+      createElement('span', 'difficulty-level', level),
+      createElement('span', 'difficulty-level', `점수 ${multiplier}배`));
     $('difficulty-list').append(label);
   });
 }
 
-function renderCategories() {
-  CATEGORIES.forEach((category) => {
-    const button = createElement('button', 'category');
-    button.type = 'button';
-    button.dataset.category = category;
-    button.append(createElement('span', 'category-name', category), createElement('span', 'category-best'));
-    button.addEventListener('click', () => startGame(category, selectedDifficulty));
-    $('category-list').append(button);
-  });
+function createCourseButton(course) {
+  const button = createElement('button', 'category');
+  button.type = 'button';
+  button.append(createElement('span', 'category-name', courseName(course)));
+  if (course.mode !== 'category') {
+    const { timeLimitMs } = MODES[course.mode];
+    const limit = timeLimitMs === null ? '' : ` · 문제당 ${timeLimitMs / 1000}초`;
+    button.append(createElement('span', 'category-info', `${countQuestions(course.mode)}문제${limit}`));
+  }
+  button.append(createElement('span', 'category-best'));
+  button.addEventListener('click', () => startGame({ ...course, difficulty: selectedDifficulty }));
+  return button;
 }
 
-// 고른 난이도의 카테고리별 최고 기록과 저장 안내를 새로 그림
+function renderCourses() {
+  $('mode-list').append(...WHOLE_COURSES.map(createCourseButton));
+  $('category-list').append(...CATEGORY_COURSES.map(createCourseButton));
+  $('category-count').textContent = countQuestions('category');
+}
+
+function renderScoreGuide() {
+  const multipliers = Object.entries(DIFFICULTIES).map(([name, { multiplier }]) => `${name} ${multiplier}배`).join(', ');
+  const combos = Object.entries(COMBO_BONUSES).map(([count, bonus]) => `${count}연속 +${bonus}점`).join(', ');
+  const lines = [
+    `정답 ${POINTS_PER_CORRECT}점에 난이도 배수를 곱합니다. ${multipliers}`,
+    `${TIME_BONUS_LIMIT_MS / 1000}초가 되기 전에 맞히면 +${TIME_BONUS}점`,
+    `힌트 없이 맞히면 +${NO_HINT_BONUS}점`,
+    `이어서 맞히면 ${combos}. ${COMBO_CYCLE}연속을 넘으면 처음부터 다시 셉니다.`,
+    '틀리거나 시간이 지나면 0점이고 감점은 없습니다.',
+  ];
+  $('score-guide-list').append(...lines.map((line) => createElement('li', '', line)));
+}
+
+// 고른 난이도의 게임별 최고 기록과 저장 안내를 새로 그림
 async function refreshHome() {
-  const bestOf = async (category, difficulty) => (await getRanking(category, difficulty)).top[0];
+  const bestOf = async (course, difficulty) => (await getRanking({ ...course, difficulty })).top[0];
   const difficulty = selectedDifficulty;
-  const bests = await Promise.all(CATEGORIES.map((category) => bestOf(category, difficulty)));
+  const bests = await Promise.all(COURSES.map((course) => bestOf(course, difficulty)));
   // 다른 난이도에만 기록이 있어도 초기화할 수 있어야 함
   const allBests = await Promise.all(Object.keys(DIFFICULTIES).flatMap((name) => (
-    CATEGORIES.map((category) => bestOf(category, name)))));
+    COURSES.map((course) => bestOf(course, name)))));
   if (difficulty !== selectedDifficulty) return; // 읽는 동안 난이도를 바꿨으면 나중 것만 그림
 
-  $('category-list').querySelectorAll('.category').forEach((button) => {
-    const best = bests[CATEGORIES.indexOf(button.dataset.category)];
+  // 버튼은 COURSES와 같은 순서로 놓여 있음
+  $('screen-home').querySelectorAll('.category').forEach((button, i) => {
+    const best = bests[i];
     button.querySelector('.category-best').textContent = best
       ? `최고 ${best.score}점 · ${formatDuration(best.elapsedMs)} · ${best.nickname}`
       : '아직 기록 없음';
@@ -88,6 +120,7 @@ async function refreshHome() {
 }
 
 function showHome() {
+  stopTimer();
   game = null;
   showScreen('screen-home');
   $('home-title').focus();
@@ -95,14 +128,15 @@ function showHome() {
 }
 
 // ── 문제 풀이 ──
-function startGame(category, difficulty) {
-  game = createGame(QUESTIONS, category, difficulty);
+function startGame(course) {
+  game = createGame(QUESTIONS, course);
   showScreen('screen-quiz');
   showQuestion();
 }
 
 // 위쪽 진행 칸. 지난 문제는 맞음/틀림, 지금 문제는 강조
 function renderTrack() {
+  $('quiz-track').classList.toggle('long', game.items.length > 10);
   $('quiz-track').replaceChildren(...game.items.map((_, i) => {
     const answer = game.answers[i];
     if (answer) return createElement('li', answer.correct ? 'correct' : 'wrong', answer.correct ? '○' : '✕');
@@ -110,14 +144,45 @@ function renderTrack() {
   }));
 }
 
+// 지금까지의 점수와 이어지고 있는 콤보
+function renderScore() {
+  const combo = countCombo(game);
+  $('quiz-score').textContent = `${calculateScore(game)}점${combo >= 2 ? ` · ${combo}연속` : ''}`;
+}
+
+function stopTimer() {
+  clearInterval(timerId);
+  timerId = null;
+}
+
+// 남은 시간을 그리고, 다 지났으면 고르지 않은 것으로 답을 확정함
+function updateTimer() {
+  const leftMs = Math.max(0, game.timeLimitMs - (performance.now() - questionShownAt));
+  $('timer-bar').style.width = `${(leftMs / game.timeLimitMs) * 100}%`;
+  $('timer-text').textContent = `${Math.ceil(leftMs / 1000)}초`;
+  $('timer').classList.toggle('urgent', leftMs <= 3000);
+  if (leftMs === 0) chooseAnswer(null);
+}
+
+function startTimer() {
+  stopTimer();
+  $('timer').hidden = game.timeLimitMs === null;
+  if (game.timeLimitMs === null) return;
+  timerId = setInterval(updateTimer, 100);
+  updateTimer();
+}
+
 function showQuestion() {
   const question = currentQuestion(game);
-  $('quiz-category').textContent = gameLabel();
+  $('quiz-category').textContent = game.mode === 'category' ? gameLabel() : `${gameLabel()} · ${question.category}`;
   $('quiz-progress').textContent = `${game.index + 1}/${game.items.length}`;
   $('quiz-question').textContent = question.question;
   $('feedback').replaceChildren();
   $('feedback').className = 'feedback';
   $('next-button').hidden = true;
+  $('hint-button').hidden = false;
+  $('hint-button').disabled = false;
+  $('hint-button').textContent = `힌트 보기 (오답 ${HINT_REMOVE_COUNT}개 지우기)`;
 
   $('choice-list').replaceChildren(...question.choices.map((choice, i) => {
     const button = createElement('button', 'choice');
@@ -132,15 +197,42 @@ function showQuestion() {
   }));
 
   renderTrack();
+  renderScore();
   window.scrollTo(0, 0);
   $('quiz-question').focus();
   markViewChanged();
   questionShownAt = performance.now();
+  startTimer();
 }
 
+function handleHint() {
+  const removed = useHint(game);
+  if (!removed) return;
+  const buttons = [...$('choice-list').querySelectorAll('.choice')];
+  buttons.filter((button) => removed.includes(button.dataset.choice)).forEach((button) => {
+    button.disabled = true;
+    button.classList.add('removed');
+    button.append(createElement('span', 'choice-mark', '✕ 제외'));
+  });
+  $('hint-button').disabled = true;
+  $('hint-button').textContent = '힌트를 썼습니다';
+  buttons.find((button) => !button.disabled).focus();
+  markViewChanged();
+}
+
+// '+27점 (기본 20 · 시간 3 · 힌트 미사용 2 · 3연속 2)'
+function describePoints({ points, combo }) {
+  const parts = [['기본', points.base], ['시간', points.time], ['힌트 미사용', points.noHint], [`${combo}연속`, points.combo]]
+    .filter(([, value]) => value > 0)
+    .map(([name, value]) => `${name} ${value}`);
+  return `+${sumPoints(points)}점 (${parts.join(' · ')})`;
+}
+
+// 제한 시간이 지났을 때는 choice가 null
 function chooseAnswer(choice) {
   const result = submitAnswer(game, choice, performance.now() - questionShownAt);
   if (!result) return;
+  stopTimer();
 
   const { answer, explanation } = currentQuestion(game);
   $('choice-list').querySelectorAll('.choice').forEach((button) => {
@@ -148,19 +240,25 @@ function chooseAnswer(choice) {
     if (button.dataset.choice === answer) {
       button.classList.add('correct');
       button.append(createElement('span', 'choice-mark', '○ 정답'));
-    } else if (button.dataset.choice === choice) {
+    } else if (button.dataset.choice === result.choice) {
       button.classList.add('wrong');
       button.append(createElement('span', 'choice-mark', '✕ 내 답'));
     }
   });
 
+  let title = `✕ 오답입니다. 정답: ${answer}`;
+  if (result.correct) title = '○ 정답입니다!';
+  if (result.timedOut) title = `✕ 시간이 지났습니다. 정답: ${answer}`;
   $('feedback').className = `feedback ${result.correct ? 'correct' : 'wrong'}`;
   $('feedback').replaceChildren(
-    createElement('p', 'feedback-title', result.correct ? '○ 정답입니다!' : `✕ 오답입니다. 정답: ${answer}`),
+    createElement('p', 'feedback-title', title),
+    ...(result.correct ? [createElement('p', 'feedback-points', describePoints(result))] : []),
     createElement('p', '', explanation),
   );
 
   renderTrack();
+  renderScore();
+  $('hint-button').hidden = true;
   $('next-button').textContent = isLastQuestion(game) ? '결과 보기' : '다음 문제';
   $('next-button').hidden = false;
   $('next-button').focus();
@@ -178,6 +276,11 @@ async function showResult() {
   $('result-score').textContent = `${calculateScore(game)}점`;
   $('result-correct').textContent = `${game.items.length}문제 중 ${countCorrect(game)}개`;
   $('result-time').textContent = formatDuration(game.elapsedMs);
+  const points = totalPoints(game);
+  $('result-base').textContent = `${points.base}점`;
+  $('result-time-bonus').textContent = `+${points.time}점`;
+  $('result-no-hint').textContent = `+${points.noHint}점`;
+  $('result-combo').textContent = `+${points.combo}점`;
   $('nickname-input').value = '';
   $('nickname-error').textContent = '';
   showScreen('screen-result');
@@ -204,6 +307,7 @@ async function handleSave(event) {
   $('skip-button').disabled = true;
   const record = await saveRecord({
     nickname,
+    mode: game.mode,
     category: game.category,
     difficulty: game.difficulty,
     score: calculateScore(game),
@@ -244,7 +348,7 @@ function createRankingRow(record, rank, isMine) {
 
 // recordId는 방금 저장한 기록. 저장을 건너뛰었으면 null
 async function showRanking(recordId = null) {
-  const { top, myRank } = await getRanking(game.category, game.difficulty, recordId);
+  const { top, myRank } = await getRanking(game, recordId);
   $('ranking-title').textContent = `${gameLabel()} 순위`;
   $('ranking-body').replaceChildren(...top.map((record, i) => createRankingRow(record, i + 1, record.id === recordId)));
   $('ranking-table').hidden = top.length === 0;
@@ -272,10 +376,11 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && event.repeat) event.preventDefault();
 });
 
+$('hint-button').addEventListener('click', handleHint);
 $('next-button').addEventListener('click', handleNext);
 $('nickname-form').addEventListener('submit', handleSave);
 $('skip-button').addEventListener('click', () => showRanking());
-$('retry-button').addEventListener('click', () => startGame(game.category, game.difficulty));
+$('retry-button').addEventListener('click', () => startGame(game));
 $('home-button').addEventListener('click', showHome);
 
 $('quit-button').addEventListener('click', () => {
@@ -284,6 +389,7 @@ $('quit-button').addEventListener('click', () => {
 });
 $('quit-dialog').addEventListener('close', () => {
   if ($('quit-dialog').returnValue === 'quit') showHome();
+  else if (isAnswered(game)) $('next-button').focus(); // 확인창이 열린 동안 제한 시간이 지난 경우
 });
 
 $('reset-button').addEventListener('click', () => $('reset-dialog').showModal());
@@ -298,5 +404,6 @@ $('reset-dialog').addEventListener('submit', async (event) => {
 });
 
 renderDifficulties();
-renderCategories();
+renderCourses();
+renderScoreGuide();
 refreshHome();

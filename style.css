@@ -117,13 +117,18 @@ button {
   color: var(--accent-dark);
 }
 .category-name { font-size: 1.2rem; font-weight: 700; }
+.category-info { font-size: 0.85rem; line-height: 1.4; }
 .category-best { color: var(--text-soft); font-size: 0.85rem; line-height: 1.4; }
+.score-guide { margin-top: 20px; color: var(--text-soft); }
+.score-guide summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
+.score-guide ul { margin: 0; padding-left: 20px; }
 #reset-button { margin-top: 16px; }
 .category:hover { border-color: var(--accent); }
 
 /* 문제 풀이 */
 .quiz-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.quiz-status { display: flex; gap: 10px; color: var(--text-soft); }
+.quiz-head .button-plain { flex: none; }
+.quiz-status { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--text-soft); }
 .quiz-status strong { color: var(--text); font-variant-numeric: tabular-nums; }
 
 .track { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; list-style: none; }
@@ -139,6 +144,15 @@ button {
 .track .current { background: var(--accent); }
 .track .correct { background: var(--correct-soft); color: var(--correct); }
 .track .wrong { background: var(--wrong-soft); color: var(--wrong); }
+/* 문제가 많은 모드는 10칸씩 여러 줄이 되므로 낮게 그림 */
+.track.long li { height: 16px; font-size: 0.7rem; line-height: 16px; }
+
+/* 스피드 퀴즈의 남은 시간 */
+.timer { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--accent); }
+.timer-track { flex: 1; height: 10px; border-radius: 5px; background: var(--page); overflow: hidden; }
+#timer-bar { height: 100%; background: currentColor; }
+#timer-text { min-width: 2.6em; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.timer.urgent { color: var(--wrong); }
 
 .question { margin-top: 24px; }
 
@@ -157,14 +171,17 @@ button {
 .choice-number { flex: none; color: var(--text-soft); font-weight: 700; }
 .choice-text { flex: 1; min-width: 0; }
 .choice-mark { flex: none; font-weight: 700; }
+.choice.removed .choice-text { text-decoration: line-through; }
 .choice.correct { border-color: var(--correct); background: var(--correct-soft); color: var(--correct); }
 .choice.wrong { border-color: var(--wrong); background: var(--wrong-soft); color: var(--wrong); }
 .choice.correct .choice-number, .choice.wrong .choice-number { color: inherit; }
+#hint-button { width: 100%; margin-top: 10px; }
+#hint-button:disabled { border-color: var(--line); color: var(--text-soft); cursor: default; }
 
 .feedback.correct, .feedback.wrong { margin-top: 20px; padding: 14px 16px; border-radius: var(--radius); }
 .feedback.correct { background: var(--correct-soft); }
 .feedback.wrong { background: var(--wrong-soft); }
-.feedback-title { font-weight: 700; }
+.feedback-title, .feedback-points { font-weight: 700; }
 .feedback.correct .feedback-title { color: var(--correct); }
 .feedback.wrong .feedback-title { color: var(--wrong); }
 
