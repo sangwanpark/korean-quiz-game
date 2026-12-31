@@ -95,11 +95,12 @@ button {
 .difficulty:has([value="하"]) { --level: #1b6e43; --level-soft: #e6f5ec; }
 /* 라디오 동그라미는 숨기되 키보드와 화면 읽기 프로그램에서는 그대로 쓰임 */
 .difficulty input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.difficulty-name { font-size: 1rem; font-weight: 700; }
+.difficulty-name { font-size: 1rem; font-weight: 700; white-space: nowrap; }
 .difficulty-level { font-size: 0.75rem; }
 .difficulty:hover { box-shadow: 0 0 0 1px var(--level); }
 .difficulty:has(:checked) { background: var(--level); color: #fff; }
-.difficulty:has(:checked) .difficulty-name::before { content: "✓ "; }
+/* 좁은 화면에서 이름이 두 줄로 갈라지지 않게 ✓는 아랫줄에 붙임 */
+.difficulty:has(:checked) .difficulty-level::before { content: "✓ "; }
 .difficulty:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 /* 카테고리 선택 */
@@ -123,6 +124,7 @@ button {
 .score-guide summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
 .score-guide ul { margin: 0; padding-left: 20px; }
 #reset-button { margin-top: 16px; }
+.category-list + #home-ranking-button { width: 100%; margin-top: 16px; }
 .category:hover { border-color: var(--accent); }
 
 /* 문제 풀이 */
@@ -214,7 +216,6 @@ button {
 }
 .field-error { color: var(--wrong); }
 .field-error:not(:empty) { margin-top: 8px; }
-#skip-button { margin-top: 8px; }
 
 /* 순위표 */
 .ranking { width: 100%; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -236,10 +237,26 @@ dialog {
   border-radius: 16px;
   color: var(--text);
 }
+.ranking-dialog { max-width: 520px; }
+.ranking-filter { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.ranking-filter label { font-weight: 700; }
+.ranking-filter select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 2px solid #7583a3;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
 dialog::backdrop { background: rgb(20 27 52 / 55%); }
 dialog p { margin-top: 8px; color: var(--text-soft); }
 
 @media (max-width: 480px) {
   .app { padding: 12px; }
   .screen { padding: 20px 16px; }
+  .difficulty { padding: 2px; }
+  .difficulty-name { font-size: 0.9rem; }
+  .ranking-dialog { padding: 20px 16px; }
 }

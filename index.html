@@ -21,6 +21,7 @@
       <div id="mode-list" class="category-list" role="group" aria-labelledby="mode-heading"></div>
       <h2 id="category-heading" class="home-heading">카테고리별 (<span id="category-mode-info"></span>)</h2>
       <div id="category-list" class="category-list" role="group" aria-labelledby="category-heading"></div>
+      <button type="button" id="home-ranking-button" class="button-sub">순위 보기</button>
       <details class="score-guide">
         <summary>점수 계산 방법</summary>
         <ul id="score-guide-list"></ul>
@@ -71,26 +72,35 @@
         </div>
         <p id="nickname-error" class="field-error" role="alert"></p>
       </form>
-      <button type="button" id="skip-button" class="button-plain">저장하지 않고 순위 보기</button>
-    </section>
-
-    <!-- 4. 순위표 -->
-    <section id="screen-ranking" class="screen" hidden>
-      <h2 id="ranking-title" tabindex="-1"></h2>
-      <p id="ranking-mine" class="notice" hidden></p>
-      <p id="ranking-empty" class="lead" hidden>아직 기록이 없습니다.</p>
-      <table id="ranking-table" class="ranking" aria-labelledby="ranking-title">
-        <thead>
-          <tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col">점수</th><th scope="col">시간</th></tr>
-        </thead>
-        <tbody id="ranking-body"></tbody>
-      </table>
       <div class="actions">
         <button type="button" id="retry-button" class="button-main">다시 하기</button>
+        <button type="button" id="result-ranking-button" class="button-sub">순위 보기</button>
         <button type="button" id="home-button" class="button-sub">처음으로</button>
       </div>
     </section>
   </main>
+
+  <!-- 순위표 팝업. 첫 화면과 최종 점수 화면에서 엶 -->
+  <dialog id="ranking-dialog" class="ranking-dialog" aria-labelledby="ranking-title">
+    <h2 id="ranking-title" tabindex="-1">순위</h2>
+    <div class="ranking-filter">
+      <label for="ranking-course">게임</label>
+      <select id="ranking-course"></select>
+      <label for="ranking-difficulty">난이도</label>
+      <select id="ranking-difficulty"></select>
+    </div>
+    <p id="ranking-mine" class="notice" hidden></p>
+    <p id="ranking-empty" role="status" hidden>아직 기록이 없습니다.</p>
+    <table id="ranking-table" class="ranking" aria-labelledby="ranking-title">
+      <thead>
+        <tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col">점수</th><th scope="col">시간</th></tr>
+      </thead>
+      <tbody id="ranking-body"></tbody>
+    </table>
+    <div class="actions">
+      <button type="button" id="ranking-close" class="button-main">닫기</button>
+    </div>
+  </dialog>
 
   <dialog id="quit-dialog" aria-labelledby="quit-title" aria-describedby="quit-text">
     <form method="dialog">

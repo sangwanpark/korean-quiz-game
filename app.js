@@ -1,6 +1,6 @@
 // 화면 표시와 버튼 동작. 섞기와 채점은 game.js, 순위 기록은 ranking.js가 맡음.
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['screen-home', 'screen-quiz', 'screen-result', 'screen-ranking'];
+const SCREENS = ['screen-home', 'screen-quiz', 'screen-result'];
 
 // 화면이 바뀐 직후의 클릭을 무시하는 시간.
 // 두 번 누른 클릭이 새로 나온 보기나 버튼에 잘못 들어가는 것을 막음
@@ -42,12 +42,14 @@ const CATEGORY_COURSES = CATEGORIES.map((category) => ({ mode: 'category', categ
 const COURSES = [...WHOLE_COURSES, ...CATEGORY_COURSES];
 
 const courseName = ({ mode, category }) => (mode === 'category' ? category : MODES[mode].name);
-// '과학 · 상', '스피드 퀴즈 · 상'처럼 지금 판의 이름과 난이도
-const gameLabel = () => `${courseName(game)} · ${game.difficulty}`;
+// '상(고3수준)'
+const difficultyLabel = (difficulty) => `${difficulty}(${DIFFICULTIES[difficulty].level})`;
+// '과학 · 상(고3수준)'처럼 지금 판의 이름과 난이도
+const gameLabel = () => `${courseName(game)} · ${difficultyLabel(game.difficulty)}`;
 
 // ── 난이도와 게임 선택 ──
 function renderDifficulties() {
-  Object.entries(DIFFICULTIES).forEach(([difficulty, { level, multiplier }]) => {
+  Object.entries(DIFFICULTIES).forEach(([difficulty, { multiplier }]) => {
     const input = createElement('input');
     input.type = 'radio';
     input.name = 'difficulty';
@@ -58,8 +60,7 @@ function renderDifficulties() {
       refreshHome();
     });
     const label = createElement('label', 'difficulty');
-    label.append(input, createElement('span', 'difficulty-name', difficulty),
-      createElement('span', 'difficulty-level', level),
+    label.append(input, createElement('span', 'difficulty-name', difficultyLabel(difficulty)),
       createElement('span', 'difficulty-level', `점수 ${multiplier}배`));
     $('difficulty-list').append(label);
   });
@@ -293,7 +294,6 @@ async function showResult() {
 
   const canSave = await canSaveRecords();
   $('nickname-form').hidden = !canSave;
-  $('skip-button').textContent = canSave ? '저장하지 않고 순위 보기' : '순위 보기';
   showNotice('result-notice', canSave ? '' : CANNOT_SAVE_TEXT);
 }
 
@@ -306,26 +306,29 @@ async function handleSave(event) {
     return;
   }
   // 저장을 기다리는 동안 다시 눌러도 같은 판이 두 번 저장되지 않게 막음
-  if (game.saved) return;
-  game.saved = true;
+  const played = game;
+  if (played.saved) return;
+  played.saved = true;
   $('save-button').disabled = true;
-  $('skip-button').disabled = true;
   const record = await saveRecord({
     nickname,
-    mode: game.mode,
-    category: game.category,
-    difficulty: game.difficulty,
-    score: calculateScore(game),
-    elapsedMs: game.elapsedMs,
+    mode: played.mode,
+    category: played.category,
+    difficulty: played.difficulty,
+    score: calculateScore(played),
+    elapsedMs: played.elapsedMs,
   });
   $('save-button').disabled = false;
-  $('skip-button').disabled = false;
+  if (game !== played) return; // 저장하는 동안 다른 화면으로 넘어갔으면 그대로 둠
 
   if (record) {
-    showRanking(record.id);
+    played.recordId = record.id;
+    $('nickname-form').hidden = true;
+    showNotice('result-notice', '기록을 저장했습니다.');
+    openRanking(played, played.difficulty);
   } else {
-    game.saved = false;
-    $('nickname-error').textContent = '저장하지 못했습니다. 이 기록은 남지 않습니다. 다시 시도하거나 순위 보기로 넘어가 주세요.';
+    played.saved = false;
+    $('nickname-error').textContent = '저장하지 못했습니다. 이 기록은 남지 않습니다. 다시 시도해 주세요.';
   }
 }
 
@@ -351,10 +354,20 @@ function createRankingRow(record, rank, isMine) {
   return row;
 }
 
-// recordId는 방금 저장한 기록. 저장을 건너뛰었으면 null
-async function showRanking(recordId = null) {
-  const { top, myRank } = await getRanking(game, recordId);
-  $('ranking-title').textContent = `${gameLabel()} 순위`;
+function renderRankingFilter() {
+  $('ranking-course').append(...COURSES.map((course, i) => new Option(courseName(course), i)));
+  $('ranking-difficulty').append(...Object.keys(DIFFICULTIES).map((name) => new Option(difficultyLabel(name), name)));
+}
+
+// 팝업에서 고른 게임과 난이도의 순위를 그림. 이번 판의 기록이 있으면 표시함
+async function refreshRanking() {
+  const courseIndex = $('ranking-course').value;
+  const difficulty = $('ranking-difficulty').value;
+  const recordId = game?.recordId ?? null;
+  const { top, myRank } = await getRanking({ ...COURSES[courseIndex], difficulty }, recordId);
+  // 읽는 동안 다른 순위를 골랐으면 나중 것만 그림
+  if (courseIndex !== $('ranking-course').value || difficulty !== $('ranking-difficulty').value) return;
+
   $('ranking-body').replaceChildren(...top.map((record, i) => createRankingRow(record, i + 1, record.id === recordId)));
   $('ranking-table').hidden = top.length === 0;
   $('ranking-empty').hidden = top.length > 0;
@@ -363,9 +376,17 @@ async function showRanking(recordId = null) {
   if (myRank !== null) mine = `이번 기록은 ${myRank}위입니다.`;
   if (myRank > RANKING_SIZE) mine += ` 순위표에는 ${RANKING_SIZE}위까지만 나옵니다.`;
   showNotice('ranking-mine', mine);
+}
 
-  showScreen('screen-ranking');
+// 순위 팝업을 엶. course는 처음에 보여 줄 게임
+async function openRanking({ mode, category }, difficulty) {
+  $('ranking-course').value = COURSES.findIndex((course) => course.mode === mode && course.category === category);
+  $('ranking-difficulty').value = difficulty;
+  await refreshRanking();
+  if ($('ranking-dialog').open) return;
+  $('ranking-dialog').showModal();
   $('ranking-title').focus();
+  markViewChanged();
 }
 
 // ── 이벤트 ──
@@ -384,7 +405,18 @@ document.addEventListener('keydown', (event) => {
 $('hint-button').addEventListener('click', handleHint);
 $('next-button').addEventListener('click', handleNext);
 $('nickname-form').addEventListener('submit', handleSave);
-$('skip-button').addEventListener('click', () => showRanking());
+$('result-ranking-button').addEventListener('click', () => openRanking(game, game.difficulty));
+$('home-ranking-button').addEventListener('click', () => openRanking(COURSES[0], selectedDifficulty));
+$('ranking-course').addEventListener('change', refreshRanking);
+$('ranking-difficulty').addEventListener('change', refreshRanking);
+$('ranking-close').addEventListener('click', () => {
+  $('ranking-dialog').close();
+  markViewChanged(); // 두 번 누른 클릭이 팝업 뒤의 버튼에 들어가지 않게 함
+});
+// 저장한 뒤에는 저장 버튼이 사라져 초점이 돌아갈 곳이 없으므로 옮겨 줌
+$('ranking-dialog').addEventListener('close', () => {
+  if (!$('screen-result').hidden) $('result-ranking-button').focus();
+});
 $('retry-button').addEventListener('click', () => startGame(game));
 $('home-button').addEventListener('click', showHome);
 
@@ -410,5 +442,6 @@ $('reset-dialog').addEventListener('submit', async (event) => {
 
 renderDifficulties();
 renderCourses();
+renderRankingFilter();
 renderScoreGuide();
 refreshHome();
