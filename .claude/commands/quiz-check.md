@@ -1,6 +1,6 @@
 ---
 description: 문제의 정답이 정확한지 검증함. 아무것도 적지 않으면 모든 문제를 봄
-argument-hint: "[한국사 | 과학 | 지리 | 일반상식] [상 | 중 | 하]"
+argument-hint: "[한국사 | 세계사 | 과학 | 지리 | 음악/미술 | 일반상식] [상 | 중 | 하]"
 ---
 
 `questions.js`에 있는 문제의 정답이 정확한지 검증해 줘. 찾아서 알려 주기만 하고 파일은 고치지 마.
@@ -10,7 +10,7 @@ argument-hint: "[한국사 | 과학 | 지리 | 일반상식] [상 | 중 | 하]"
 입력값: "$ARGUMENTS"
 
 - 비어 있으면 모든 문제를 검증해.
-- 카테고리(`한국사`, `과학`, `지리`, `일반상식`)나 난이도(`상`, `중`, `하`)를 적었으면 그 문제만 검증해. 둘 다 적거나 하나만 적을 수 있어.
+- 카테고리(`한국사`, `세계사`, `과학`, `지리`, `음악/미술`, `일반상식`)나 난이도(`상`, `중`, `하`)를 적었으면 그 문제만 검증해. 둘 다 적거나 하나만 적을 수 있어.
 - 그 밖의 값이 있으면 검증하지 말고, 쓸 수 있는 값과 사용 예(`/quiz-check 과학 상`)만 알려 준 뒤 끝내.
 
 ## 1. 형식 검사
@@ -22,7 +22,7 @@ PYTHONIOENCODING=utf-8 python - "전체" "전체" <<'EOF'
 import ast, re, sys
 from collections import Counter
 
-PREFIX = {'한국사': 'history', '과학': 'science', '지리': 'geography', '일반상식': 'general'}
+PREFIX = {'한국사': 'history', '세계사': 'world', '과학': 'science', '지리': 'geography', '음악/미술': 'arts', '일반상식': 'general'}
 FIELDS = ['id', 'category', 'difficulty', 'question', 'choices', 'answer', 'explanation', 'source']
 text = open('questions.js', encoding='utf-8').read()
 items = []

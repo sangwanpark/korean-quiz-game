@@ -33,7 +33,7 @@ def show(name, counter, keys):
 
 positions = [q['choices'].index(q['answer']) + 1 if q['answer'] in q['choices'] else 0 for _, q in picked]
 print(f'{start}~{end}번, 모두 {len(picked)}개')
-show('카테고리:', Counter(q['category'] for _, q in picked), ['한국사', '과학', '지리', '일반상식'])
+show('카테고리:', Counter(q['category'] for _, q in picked), ['한국사', '세계사', '과학', '지리', '음악/미술', '일반상식'])
 show('난이도:', Counter(q['difficulty'] for _, q in picked), ['상', '중', '하'])
 show('정답 위치:', Counter(positions), [1, 2, 3, 4])
 longest = run = 1

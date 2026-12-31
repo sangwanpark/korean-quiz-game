@@ -7,7 +7,7 @@ argument-hint: "[카테고리마다 더할 문제 수 1~3, 비우면 1]"
 
 입력값: "$ARGUMENTS"
 
-- 카테고리마다 더할 문제 수야. 비어 있으면 1로 해(모두 4문제).
+- 카테고리마다 더할 문제 수야. 비어 있으면 1로 해(모두 6문제).
 - 1, 2, 3이 아니면 아무것도 고치지 말고, 쓸 수 있는 값과 사용 예(`/quiz_daily 2`)만 알려 준 뒤 끝내.
 
 ## 중단 규칙
@@ -47,11 +47,13 @@ set -o pipefail; sed -n '/^```python/,/^```/{/^```/!p}' .claude/commands/quiz_da
 | 카테고리 | 분야 |
 |---|---|
 | 한국사 | 선사와 고조선, 삼국과 가야, 통일 신라와 발해, 고려, 조선 전기, 조선 후기, 개항기, 일제 강점기, 현대 |
+| 세계사 | 고대 문명, 그리스와 로마, 중국과 동아시아, 인도와 서아시아, 중세 유럽, 근대 유럽과 혁명, 아메리카와 아프리카, 두 차례의 세계 대전, 현대 |
 | 과학 | 물리, 화학, 생명과학, 지구과학과 천문 |
 | 지리 | 한국 지리, 세계의 나라와 도시, 자연환경, 인구와 도시, 경제와 자원 |
-| 일반상식 | 정치와 법, 경제, 문학, 미술, 음악, 철학과 사회, 스포츠, 생활과 언어 |
+| 음악/미술 | 서양 음악, 국악, 대중음악과 공연, 음악 이론과 악기, 서양 미술, 한국 미술, 건축과 조각, 사진과 현대 미술, 미술 기법 |
+| 일반상식 | 정치와 법, 경제, 문학, 철학과 사회, 스포츠, 생활과 언어 |
 
-**통과 조건:** 네 카테고리 모두 채울 난이도와 소재 분야가 정해짐.
+**통과 조건:** 여섯 카테고리 모두 채울 난이도와 소재 분야가 정해짐.
 
 ## 4단계. 중복을 확인하고 추가하기
 
@@ -113,7 +115,7 @@ from collections import Counter
 
 FILE, FOLDER = 'questions.js', 'backups'
 CANDIDATES = FOLDER + '/candidates.json'
-PREFIX = {'한국사': 'history', '과학': 'science', '지리': 'geography', '일반상식': 'general'}
+PREFIX = {'한국사': 'history', '세계사': 'world', '과학': 'science', '지리': 'geography', '음악/미술': 'arts', '일반상식': 'general'}
 LEVELS = ['하', '중', '상']
 FIELDS = ['id', 'category', 'difficulty', 'question', 'choices', 'answer', 'explanation', 'source']
 MINIMUM = 40  # 칸마다 있어야 하는 최소 문제 수
@@ -222,7 +224,7 @@ def insert(items, candidates):
     for q in candidates:
         prefix = PREFIX[q['category']]
         numbers = [int(old['id'].split('-')[1]) for old in items if old['category'] == q['category']]
-        q = {'id': f'{prefix}-{max([160, *numbers]) + 1}', **q}
+        q = {'id': f'{prefix}-{max(numbers) + 1}', **q}
         items.append(q)
         block = ['  {']
         for field in FIELDS:

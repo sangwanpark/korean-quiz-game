@@ -66,7 +66,7 @@ function renderDifficulties() {
   });
 }
 
-// '20문제 · 문제당 20초'
+// '30문제 · 문제당 20초'
 function describeMode(mode) {
   const { timeLimitMs } = MODES[mode];
   const limit = timeLimitMs === null ? '' : ` · 문제당 ${timeLimitMs / 1000}초`;

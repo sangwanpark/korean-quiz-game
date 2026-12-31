@@ -156,7 +156,7 @@
         playPoints(low, [plain, plain, { wrong: true }, plain, plain, plain]), [10, 10, 0, 10, 10, 12]);
       expectSame('10연속을 넘으면 13, 15, 20연속에서 다시 보너스',
         playPoints(wholeCourse('all', '하'), repeat(20, plain)).slice(10), [10, 10, 12, 10, 15, 10, 10, 10, 10, 20]);
-      expectSame('가장 높은 점수', ['category', 'speed', 'all'].map((mode) => maxScore(mode, '상')), [267, 534, 1068]);
+      expectSame('가장 높은 점수', ['category', 'speed', 'all'].map((mode) => maxScore(mode, '상')), [267, 801, 1602]);
 
       const hintGame = createGame(QUESTIONS, high);
       const removed = useHint(hintGame);
@@ -174,8 +174,8 @@
         return [new Set(items.map((q) => q.id)).size, items.every((q) => q.difficulty === difficulty),
           ...CATEGORIES.map((category) => items.filter((q) => q.category === category).length)];
       });
-      expectSame('전 과목 도전은 과목마다 10문제씩 서로 다른 40문제', shape('all'), Array(3).fill([40, true, 10, 10, 10, 10]));
-      expectSame('스피드 퀴즈는 과목마다 5문제씩 서로 다른 20문제', shape('speed'), Array(3).fill([20, true, 5, 5, 5, 5]));
+      expectSame('전 과목 도전은 과목마다 10문제씩 서로 다른 60문제', shape('all'), Array(3).fill([60, true, 10, 10, 10, 10, 10, 10]));
+      expectSame('스피드 퀴즈는 과목마다 5문제씩 서로 다른 30문제', shape('speed'), Array(3).fill([30, true, 5, 5, 5, 5, 5, 5]));
 
       const answerAt = (mode, spentMs) => {
         const game = createGame(QUESTIONS, wholeCourse(mode, '하'));
