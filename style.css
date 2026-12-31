@@ -27,7 +27,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-h1, h2, p, dl, dd, ol { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, dl, dd, ol { margin: 0; padding: 0; }
 
 .app {
   width: 100%;
@@ -90,9 +90,9 @@ button {
   cursor: pointer;
 }
 /* 난이도마다 다른 색. 상 빨강, 중 주황, 하 초록 */
-.difficulty:has([value="상"]) { --level: #b3261e; --level-soft: #fdeceb; }
-.difficulty:has([value="중"]) { --level: #945200; --level-soft: #fff3e0; }
-.difficulty:has([value="하"]) { --level: #1b6e43; --level-soft: #e6f5ec; }
+.difficulty:has([value="상"]), [data-difficulty="상"] { --level: #b3261e; --level-soft: #fdeceb; }
+.difficulty:has([value="중"]), [data-difficulty="중"] { --level: #945200; --level-soft: #fff3e0; }
+.difficulty:has([value="하"]), [data-difficulty="하"] { --level: #1b6e43; --level-soft: #e6f5ec; }
 /* 라디오 동그라미는 숨기되 키보드와 화면 읽기 프로그램에서는 그대로 쓰임 */
 .difficulty input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .difficulty-name { font-size: 1rem; font-weight: 700; white-space: nowrap; }
@@ -218,7 +218,7 @@ button {
 .field-error:not(:empty) { margin-top: 8px; }
 
 /* 순위표 */
-.ranking { width: 100%; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ranking { width: 100%; margin-top: 4px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .ranking th, .ranking td { padding: 10px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .ranking th { color: var(--text-soft); font-size: 0.9rem; font-weight: 400; }
 .ranking th:first-child, .ranking td:first-child { width: 2.8em; text-align: center; }
@@ -237,19 +237,19 @@ dialog {
   border-radius: 16px;
   color: var(--text);
 }
-.ranking-dialog { max-width: 520px; }
-.ranking-filter { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; margin-top: 12px; }
-.ranking-filter label { font-weight: 700; }
-.ranking-filter select {
-  min-width: 0;
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 2px solid #7583a3;
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-}
+/* 제목과 닫기 버튼은 두고 가운데 목록만 스크롤함 */
+.ranking-dialog { max-width: 520px; max-height: calc(100dvh - 32px); }
+.ranking-dialog[open] { display: flex; flex-direction: column; }
+.ranking-dialog .actions { flex: none; margin-top: 16px; }
+.ranking-list { position: relative; flex: 1; min-height: 0; margin-top: 12px; overflow-y: auto; }
+.ranking-course + .ranking-course { margin-top: 28px; }
+/* 스크롤해도 어느 게임의 순위인지 보이도록 게임 이름을 위에 붙여 둠 */
+.ranking-course h3 { position: sticky; top: 0; padding: 6px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 1.1rem; }
+.ranking-board { margin-top: 12px; scroll-margin-top: 52px; }
+.ranking-board h4 { display: inline-block; padding: 1px 10px; border-radius: 6px; background: var(--level-soft); color: var(--level); font-size: 0.95rem; }
+.ranking-board .notice { margin-top: 8px; color: var(--text); }
+.ranking-board.empty { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.ranking-board.empty p { margin-top: 0; font-size: 0.9rem; }
 dialog::backdrop { background: rgb(20 27 52 / 55%); }
 dialog p { margin-top: 8px; color: var(--text-soft); }
 

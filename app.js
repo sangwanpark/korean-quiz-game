@@ -325,7 +325,7 @@ async function handleSave(event) {
     played.recordId = record.id;
     $('nickname-form').hidden = true;
     showNotice('result-notice', '기록을 저장했습니다.');
-    openRanking(played, played.difficulty);
+    openRanking(played);
   } else {
     played.saved = false;
     $('nickname-error').textContent = '저장하지 못했습니다. 이 기록은 남지 않습니다. 다시 시도해 주세요.';
@@ -354,38 +354,63 @@ function createRankingRow(record, rank, isMine) {
   return row;
 }
 
-function renderRankingFilter() {
-  $('ranking-course').append(...COURSES.map((course, i) => new Option(courseName(course), i)));
-  $('ranking-difficulty').append(...Object.keys(DIFFICULTIES).map((name) => new Option(difficultyLabel(name), name)));
+function createRankingTable(top, recordId) {
+  const table = createElement('table', 'ranking');
+  const head = createElement('tr');
+  head.append(...['순위', '닉네임', '점수', '시간'].map((name) => {
+    const cell = createElement('th', '', name);
+    cell.scope = 'col';
+    return cell;
+  }));
+  table.createTHead().append(head);
+  table.createTBody().append(...top.map((record, i) => createRankingRow(record, i + 1, record.id === recordId)));
+  return table;
 }
 
-// 팝업에서 고른 게임과 난이도의 순위를 그림. 이번 판의 기록이 있으면 표시함
-async function refreshRanking() {
-  const courseIndex = $('ranking-course').value;
-  const difficulty = $('ranking-difficulty').value;
-  const recordId = game?.recordId ?? null;
-  const { top, myRank } = await getRanking({ ...COURSES[courseIndex], difficulty }, recordId);
-  // 읽는 동안 다른 순위를 골랐으면 나중 것만 그림
-  if (courseIndex !== $('ranking-course').value || difficulty !== $('ranking-difficulty').value) return;
-
-  $('ranking-body').replaceChildren(...top.map((record, i) => createRankingRow(record, i + 1, record.id === recordId)));
-  $('ranking-table').hidden = top.length === 0;
-  $('ranking-empty').hidden = top.length > 0;
-
-  let mine = '';
-  if (myRank !== null) mine = `이번 기록은 ${myRank}위입니다.`;
-  if (myRank > RANKING_SIZE) mine += ` 순위표에는 ${RANKING_SIZE}위까지만 나옵니다.`;
-  showNotice('ranking-mine', mine);
+// 한 게임의 한 난이도 순위. 이번 판의 기록이 있으면 표시함
+async function createRankingBoard(course, difficulty, recordId) {
+  const { top, myRank } = await getRanking({ ...course, difficulty }, recordId);
+  const board = createElement('section', 'ranking-board');
+  board.dataset.difficulty = difficulty;
+  const title = createElement('h4', '', difficultyLabel(difficulty));
+  title.tabIndex = -1;
+  board.append(title);
+  if (myRank !== null) {
+    const limit = myRank > RANKING_SIZE ? ` 순위표에는 ${RANKING_SIZE}위까지만 나옵니다.` : '';
+    board.append(createElement('p', 'notice', `이번 기록은 ${myRank}위입니다.${limit}`));
+  }
+  if (top.length > 0) {
+    const table = createRankingTable(top, recordId);
+    table.setAttribute('aria-label', `${courseName(course)} ${difficultyLabel(difficulty)} 순위`);
+    board.append(table);
+  } else {
+    board.classList.add('empty');
+    board.append(createElement('p', '', '아직 기록 없음'));
+  }
+  return board;
 }
 
-// 순위 팝업을 엶. course는 처음에 보여 줄 게임
-async function openRanking({ mode, category }, difficulty) {
-  $('ranking-course').value = COURSES.findIndex((course) => course.mode === mode && course.category === category);
-  $('ranking-difficulty').value = difficulty;
-  await refreshRanking();
+async function createRankingCourse(course, recordId) {
+  const section = createElement('section', 'ranking-course');
+  const boards = await Promise.all(Object.keys(DIFFICULTIES).map((name) => createRankingBoard(course, name, recordId)));
+  section.append(createElement('h3', '', courseName(course)), ...boards);
+  return section;
+}
+
+// 모든 게임과 난이도의 순위를 늘어놓은 팝업을 엶. played가 있으면 그 판의 게임과 난이도부터 보여 줌
+async function openRanking(played = null) {
+  const sections = await Promise.all(COURSES.map((course) => createRankingCourse(course, played?.recordId ?? null)));
   if ($('ranking-dialog').open) return;
+  $('ranking-list').replaceChildren(...sections);
   $('ranking-dialog').showModal();
+  $('ranking-list').scrollTop = 0;
   $('ranking-title').focus();
+  if (played) {
+    const courseIndex = COURSES.findIndex(({ mode, category }) => mode === played.mode && category === played.category);
+    const board = sections[courseIndex].querySelector(`[data-difficulty="${played.difficulty}"]`);
+    board.scrollIntoView({ block: 'start' });
+    board.querySelector('h4').focus({ preventScroll: true });
+  }
   markViewChanged();
 }
 
@@ -405,10 +430,8 @@ document.addEventListener('keydown', (event) => {
 $('hint-button').addEventListener('click', handleHint);
 $('next-button').addEventListener('click', handleNext);
 $('nickname-form').addEventListener('submit', handleSave);
-$('result-ranking-button').addEventListener('click', () => openRanking(game, game.difficulty));
-$('home-ranking-button').addEventListener('click', () => openRanking(COURSES[0], selectedDifficulty));
-$('ranking-course').addEventListener('change', refreshRanking);
-$('ranking-difficulty').addEventListener('change', refreshRanking);
+$('result-ranking-button').addEventListener('click', () => openRanking(game));
+$('home-ranking-button').addEventListener('click', () => openRanking());
 $('ranking-close').addEventListener('click', () => {
   $('ranking-dialog').close();
   markViewChanged(); // 두 번 누른 클릭이 팝업 뒤의 버튼에 들어가지 않게 함
@@ -442,6 +465,5 @@ $('reset-dialog').addEventListener('submit', async (event) => {
 
 renderDifficulties();
 renderCourses();
-renderRankingFilter();
 renderScoreGuide();
 refreshHome();

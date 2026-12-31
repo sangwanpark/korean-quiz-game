@@ -83,20 +83,8 @@
   <!-- 순위표 팝업. 첫 화면과 최종 점수 화면에서 엶 -->
   <dialog id="ranking-dialog" class="ranking-dialog" aria-labelledby="ranking-title">
     <h2 id="ranking-title" tabindex="-1">순위</h2>
-    <div class="ranking-filter">
-      <label for="ranking-course">게임</label>
-      <select id="ranking-course"></select>
-      <label for="ranking-difficulty">난이도</label>
-      <select id="ranking-difficulty"></select>
-    </div>
-    <p id="ranking-mine" class="notice" hidden></p>
-    <p id="ranking-empty" role="status" hidden>아직 기록이 없습니다.</p>
-    <table id="ranking-table" class="ranking" aria-labelledby="ranking-title">
-      <thead>
-        <tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col">점수</th><th scope="col">시간</th></tr>
-      </thead>
-      <tbody id="ranking-body"></tbody>
-    </table>
+    <!-- 게임과 난이도별 순위표를 모두 담음. 이 부분만 스크롤되고 제목과 닫기 버튼은 늘 보임 -->
+    <div id="ranking-list" class="ranking-list" role="region" aria-labelledby="ranking-title" tabindex="0"></div>
     <div class="actions">
       <button type="button" id="ranking-close" class="button-main">닫기</button>
     </div>
