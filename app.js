@@ -49,7 +49,7 @@ const gameLabel = () => `${courseName(game)} · ${difficultyLabel(game.difficult
 
 // ── 난이도와 게임 선택 ──
 function renderDifficulties() {
-  Object.entries(DIFFICULTIES).forEach(([difficulty, { multiplier }]) => {
+  Object.entries(DIFFICULTIES).forEach(([difficulty, { hanja, level, multiplier }]) => {
     const input = createElement('input');
     input.type = 'radio';
     input.name = 'difficulty';
@@ -60,8 +60,8 @@ function renderDifficulties() {
       refreshHome();
     });
     const label = createElement('label', 'difficulty');
-    label.append(input, createElement('span', 'difficulty-name', difficultyLabel(difficulty)),
-      createElement('span', 'difficulty-level', `점수 ${multiplier}배`));
+    // '上(고3수준, 점수 2배)'. 좁은 화면에서도 들어가게 쉼표 뒤에서 줄을 바꿈
+    label.append(input, createElement('span', '', `${hanja}(${level}, `), createElement('span', '', `점수 ${multiplier}배)`));
     $('difficulty-list').append(label);
   });
 }
