@@ -3,9 +3,9 @@ const CATEGORIES = ['한국사', '세계사', '과학', '지리', '음악/미술
 const ALL_CATEGORIES = '전체'; // 여러 카테고리가 함께 나오는 모드의 카테고리 이름
 // 난이도와 화면에 보여 줄 설명, 기본 점수에 곱하는 배수. 한 판은 고른 난이도의 문제로만 이루어짐
 const DIFFICULTIES = {
-  '상': { hanja: '上', level: '고3수준', multiplier: 2 },
-  '중': { hanja: '中', level: '고1수준', multiplier: 1.5 },
-  '하': { hanja: '下', level: '중3수준', multiplier: 1 },
+  '상': { level: '고3수준', multiplier: 2 },
+  '중': { level: '고1수준', multiplier: 1.5 },
+  '하': { level: '중3수준', multiplier: 1 },
 };
 const DEFAULT_DIFFICULTY = '중';
 
