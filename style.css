@@ -117,6 +117,8 @@ button {
   background: var(--accent-soft);
   color: var(--accent-dark);
 }
+.category-icon { display: flex; gap: 6px; }
+.category-icon svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .category-name { font-size: 1.2rem; font-weight: 700; }
 .category-info { font-size: 0.85rem; line-height: 1.4; }
 .category-best { color: var(--text-soft); font-size: 0.85rem; line-height: 1.4; }

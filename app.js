@@ -73,9 +73,38 @@ function describeMode(mode) {
   return `${countQuestions(mode)}문제${limit}`;
 }
 
+// 카테고리 버튼의 그림. 가로세로 24칸에 그린 선이며, 여러 개면 나란히 놓음
+const CATEGORY_ICONS = {
+  한국사: ['M2 8.5c4 0 6-1.5 7-4.5h6c1 3 3 4.5 7 4.5l-2.5 3h-15zM5.5 11.5V20M18.5 11.5V20M9.5 20v-5.5h5V20M3 20h18'], // 기와집
+  세계사: ['M12 3 3 8.5h18zM6 11.5V17M10 11.5V17M14 11.5V17M18 11.5V17M4.5 17h15M3 20.5h18'], // 그리스 신전
+  과학: ['M8.5 3h7M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 14.5h9'], // 플라스크
+  지리: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18'], // 지구본
+  '음악/미술': [
+    'M9 18V5.5L20 3v13M9 9.5 20 7M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM20 16a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0z', // 음표
+    'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.5.3-2.8 1.9-2.8H18c2 0 3-1.5 3-4 0-5-4-9-9-9zM7.5 12h.01M9.5 7.5h.01M15 7.5h.01', // 팔레트
+  ],
+  일반상식: ['M9 18h6M10 21h4M9 18c0-2-1-3-2-4.2a6.5 6.5 0 1 1 10 0c-1 1.2-2 2.2-2 4.2'], // 전구
+};
+
+// 장식이므로 화면 읽기 프로그램에서는 숨김
+function createCategoryIcon(category) {
+  const icon = createElement('span', 'category-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.append(...CATEGORY_ICONS[category].map((line) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    path.setAttribute('d', line);
+    svg.append(path);
+    return svg;
+  }));
+  return icon;
+}
+
 function createCourseButton(course) {
   const button = createElement('button', 'category');
   button.type = 'button';
+  if (course.mode === 'category') button.append(createCategoryIcon(course.category));
   button.append(createElement('span', 'category-name', courseName(course)));
   if (course.mode !== 'category') {
     button.append(createElement('span', 'category-info', describeMode(course.mode)));
